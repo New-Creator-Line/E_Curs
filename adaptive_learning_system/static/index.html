@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>АИС Адаптивного обучения — БГУИР</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="bg-light">
+
+  <!-- ========================================================================= -->
+  <!-- НАВИГАЦИОННАЯ ПАНЕЛЬ -->
+  <!-- ========================================================================= -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary sticky-top shadow-sm">
+    <div class="container-fluid px-4">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="#" onclick="navigate('home')">
+        <i class="bi bi-mortarboard-fill fs-4 text-warning"></i>
+        <span>АИС Адаптивного Обучения</span>
+        <span class="badge bg-white text-primary ms-1 fs-8">БГУИР</span>
+      </a>
+
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navbarContent">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0" id="navLinks">
+          <li class="nav-item">
+            <a class="nav-link active" href="#" onclick="navigate('home')">
+              <i class="bi bi-house-door me-1"></i> <span data-i18n="nav_home">Главная</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="#" onclick="navigate('catalog')">
+              <i class="bi bi-journal-bookmark me-1"></i> <span data-i18n="nav_catalog">Каталог курсов</span>
+            </a>
+          </li>
+          <li class="nav-item student-only d-none">
+            <a class="nav-link" href="#" onclick="navigate('adaptive-test')">
+              <i class="bi bi-patch-question me-1"></i> <span data-i18n="nav_adaptive">Входной тест</span>
+            </a>
+          </li>
+          <li class="nav-item student-only d-none">
+            <a class="nav-link" href="#" onclick="navigate('my-courses')">
+              <i class="bi bi-award me-1"></i> <span data-i18n="nav_my_courses">Моё обучение</span>
+            </a>
+          </li>
+          <li class="nav-item mentor-only d-none">
+            <a class="nav-link" href="#" onclick="navigate('mentor-courses')">
+              <i class="bi bi-pencil-square me-1"></i> <span data-i18n="nav_mentor">Панель ментора</span>
+            </a>
+          </li>
+          <li class="nav-item admin-only d-none">
+            <a class="nav-link" href="#" onclick="navigate('admin-dashboard')">
+              <i class="bi bi-speedometer2 me-1"></i> <span data-i18n="nav_admin">Аналитика и администрирование</span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="d-flex align-items-center gap-3">
+          <!-- Корзина -->
+          <button class="btn btn-outline-light position-relative student-only d-none" onclick="openCartModal()">
+            <i class="bi bi-cart3"></i>
+            <span class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle" id="cartBadge">0</span>
+          </button>
+
+          <!-- Переключатель языка -->
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-light active" id="langRuBtn" onclick="switchLanguage('ru')">RU</button>
+            <button class="btn btn-outline-light" id="langEnBtn" onclick="switchLanguage('en')">EN</button>
+          </div>
+
+          <!-- Блок пользователя -->
+          <div id="authNavBlock">
+            <button class="btn btn-warning text-dark fw-semibold btn-sm px-3" onclick="openAuthModal('login')">
+              <i class="bi bi-box-arrow-in-right me-1"></i> <span data-i18n="btn_login">Войти</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ========================================================================= -->
+  <!-- ГЛАВНЫЙ КОНТЕЙНЕР ПРИЛОЖЕНИЯ -->
+  <!-- ========================================================================= -->
+  <main class="container py-4">
+
+    <!-- 1. СТАРТОВЫЙ ЭКРАН (Приветствие и статус по Рисунку 4.1) -->
+    <section id="section-home" class="view-section">
+      <div class="hero-card shadow-sm rounded-4 p-5 text-center text-white mb-4">
+        <h1 class="display-5 fw-bold mb-3" data-i18n="home_title">С чего начнём?</h1>
+        <p class="lead mb-4 max-w-700 mx-auto" data-i18n="home_subtitle">
+          Войди, если уже с нами, или создай аккаунт — дальше наши адаптивные алгоритмы и помощники подхватят по дороге.
+        </p>
+
+        <div class="d-flex justify-content-center gap-3 flex-wrap mb-4" id="homeGuestActions">
+          <button class="btn btn-light btn-lg px-4 fw-semibold text-primary shadow" onclick="openAuthModal('login')">
+            <i class="bi bi-person-check me-2"></i> <span data-i18n="home_have_account">У меня есть аккаунт</span>
+          </button>
+          <button class="btn btn-outline-light btn-lg px-4 fw-semibold shadow" onclick="openAuthModal('register')">
+            <i class="bi bi-person-plus me-2"></i> <span data-i18n="home_create_account">Создать новый аккаунт</span>
+          </button>
+        </div>
+
+        <div class="bg-white bg-opacity-10 rounded-3 p-3 max-w-600 mx-auto text-start">
+          <div class="fw-semibold small text-uppercase text-warning mb-2">
+            <i class="bi bi-lightning-charge-fill me-1"></i> <span data-i18n="demo_quick_login">Быстрый демо-вход для защиты:</span>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-sm btn-light" onclick="quickLogin('smirnov@bsuir.by', 'Student123!')">
+              <i class="bi bi-mortarboard me-1"></i> Студент (Смирнов А. В.)
+            </button>
+            <button class="btn btn-sm btn-light" onclick="quickLogin('lappo@bsuir.by', 'Mentor123!')">
+              <i class="bi bi-person-video3 me-1"></i> Ментор (Лаппо А. И.)
+            </button>
+            <button class="btn btn-sm btn-light" onclick="quickLogin('admin@bsuir.by', 'Admin123!')">
+              <i class="bi bi-shield-lock me-1"></i> Администратор
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Карточки преимуществ -->
+      <div class="row g-4 text-center">
+        <div class="col-md-4">
+          <div class="card h-100 border-0 shadow-sm rounded-4 p-4 feature-card">
+            <div class="feature-icon bg-primary bg-opacity-10 text-primary mx-auto mb-3">
+              <i class="bi bi-diagram-3-fill fs-2"></i>
+            </div>
+            <h5 class="fw-bold" data-i18n="feat_adaptive_title">Адаптивная траектория</h5>
+            <p class="text-muted small" data-i18n="feat_adaptive_desc">
+              Входное тестирование диагностирует ваш уровень знаний по шкале БГУИР и подбирает персональный учебный план.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card h-100 border-0 shadow-sm rounded-4 p-4 feature-card">
+            <div class="feature-icon bg-success bg-opacity-10 text-success mx-auto mb-3">
+              <i class="bi bi-shield-check fs-2"></i>
+            </div>
+            <h5 class="fw-bold" data-i18n="feat_db_title">Чистый SQL и PostgreSQL 16</h5>
+            <p class="text-muted small" data-i18n="feat_db_desc">
+              18 таблиц в 3-й нормальной форме, ACID-транзакции, защита от SQL-инъекций и отсутствие тяжелых ORM.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card h-100 border-0 shadow-sm rounded-4 p-4 feature-card">
+            <div class="feature-icon bg-warning bg-opacity-10 text-warning mx-auto mb-3">
+              <i class="bi bi-file-earmark-pdf-fill fs-2"></i>
+            </div>
+            <h5 class="fw-bold" data-i18n="feat_reports_title">Отчеты и сертификаты</h5>
+            <p class="text-muted small" data-i18n="feat_reports_desc">
+              Генерация официальных сертификатов в PDF, ведомостей успеваемости в Excel и аналитики в Word.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. КАТАЛОГ КУРСОВ (Поиск, сортировка, фильтрация по компетенциям) -->
+    <section id="section-catalog" class="view-section d-none">
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+          <h2 class="fw-bold mb-1" data-i18n="catalog_title">Каталог образовательных программ</h2>
+          <p class="text-muted small mb-0" data-i18n="catalog_subtitle">Выберите программу или пройдите входной тест для автоматического подбора</p>
+        </div>
+        <button class="btn btn-outline-primary" onclick="navigate('adaptive-test')">
+          <i class="bi bi-magic me-1"></i> <span data-i18n="btn_pass_test">Пройти адаптивный тест</span>
+        </button>
+      </div>
+
+      <!-- Панель фильтрации и поиска -->
+      <div class="card border-0 shadow-sm rounded-3 p-3 mb-4">
+        <div class="row g-3 align-items-center">
+          <div class="col-md-4">
+            <div class="input-group">
+              <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+              <input type="text" class="form-control" id="catalogSearchInput" placeholder="Поиск курса..." oninput="filterCourses()">
+            </div>
+          </div>
+          <div class="col-md-3">
+            <select class="form-select" id="catalogCompSelect" onchange="filterCourses()">
+              <option value="" data-i18n="all_competencies">Все компетенции</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <select class="form-select" id="catalogLevelSelect" onchange="filterCourses()">
+              <option value="" data-i18n="all_levels">Все уровни подготовки</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <select class="form-select" id="catalogSortSelect" onchange="filterCourses()">
+              <option value="course_id">По умолчанию</option>
+              <option value="price_asc">Цена (по возрастанию)</option>
+              <option value="price_desc">Цена (по убыванию)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Сетка курсов -->
+      <div class="row g-4" id="coursesGrid">
+        <!-- Генерируется динамически через JS -->
+      </div>
+    </section>
+
+    <!-- 3. ВХОДНОЙ АДАПТИВНЫЙ ТЕСТ (Диагностика уровня знаний) -->
+    <section id="section-adaptive-test" class="view-section d-none">
+      <div class="card border-0 shadow-sm rounded-4 p-4 max-w-800 mx-auto">
+        <div id="testSelectionStep">
+          <h3 class="fw-bold mb-3 text-primary">
+            <i class="bi bi-patch-question-fill me-2"></i>Входное адаптивное тестирование
+          </h3>
+          <p class="text-muted">
+            Тест состоит из вопросов разного уровня сложности. На основе ваших ответов система автоматически рассчитает процент усвоения $P = \frac{S}{S_{\max}} \times 100\%$, определит уровень квалификации и сформирует персональный список курсов.
+          </p>
+
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Выберите направление / компетенцию:</label>
+            <select class="form-select form-select-lg" id="testCompSelect">
+              <!-- Заполняется динамически -->
+            </select>
+          </div>
+
+          <button class="btn btn-primary btn-lg w-100 fw-semibold" onclick="startAdaptiveTest()">
+            <i class="bi bi-play-circle me-2"></i>Начать тестирование
+          </button>
+        </div>
+
+        <!-- Экран прохождения теста с таймером -->
+        <div id="testActiveStep" class="d-none">
+          <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
+            <h5 class="fw-bold text-primary mb-0" id="testTitleDisplay">Входной тест</h5>
+            <div class="badge bg-danger fs-6 px-3 py-2" id="timerBadge">
+              <i class="bi bi-stopwatch me-1"></i> <span id="testTimer">10:00</span>
+            </div>
+          </div>
+
+          <div id="testQuestionsContainer">
+            <!-- Вопросы рендерятся через JS -->
+          </div>
+
+          <div class="mt-4 pt-3 border-top d-flex justify-content-between">
+            <button class="btn btn-outline-secondary" onclick="cancelTest()">Отмена</button>
+            <button class="btn btn-success btn-lg px-4 fw-semibold" onclick="submitTestAnswers()">
+              <i class="bi bi-check2-circle me-1"></i> Завершить и оценить
+            </button>
+          </div>
+        </div>
+
+        <!-- Результат теста -->
+        <div id="testResultStep" class="d-none text-center py-4">
+          <div class="result-badge mx-auto mb-3 bg-primary bg-opacity-10 text-primary p-4 rounded-circle d-inline-block">
+            <i class="bi bi-award-fill fs-1"></i>
+          </div>
+          <h2 class="fw-bold mb-2">Тестирование успешно завершено!</h2>
+          <p class="lead mb-4">
+            Ваш результат: <span class="fw-bold text-primary" id="resScoreText">0 из 0</span> (<span class="fw-bold" id="resPercentText">0%</span>)
+          </p>
+          <div class="alert alert-info py-3 max-w-500 mx-auto mb-4">
+            Присвоенный уровень подготовки: <strong class="fs-5 text-uppercase" id="resLevelText">Базовый</strong>
+          </div>
+
+          <h5 class="fw-bold text-start mb-3">Рекомендованные вам курсы:</h5>
+          <div class="row g-3 text-start mb-4" id="resRecommendedCourses"></div>
+
+          <button class="btn btn-primary btn-lg px-4" onclick="navigate('my-courses')">
+            Перейти к обучению
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. МОЁ ОБУЧЕНИЕ (Прогресс модулей, скачивание сертификатов) -->
+    <section id="section-my-courses" class="view-section d-none">
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+          <h2 class="fw-bold mb-1" data-i18n="my_courses_title">Моя образовательная траектория</h2>
+          <p class="text-muted small mb-0" data-i18n="my_courses_subtitle">Отслеживайте освоение модулей и скачивайте официальные сертификаты БГУИР</p>
+        </div>
+        <button class="btn btn-outline-primary" onclick="navigate('catalog')">
+          <i class="bi bi-plus-circle me-1"></i> Записаться на новый курс
+        </button>
+      </div>
+
+      <div class="row g-4" id="enrolledCoursesList">
+        <!-- Генерируется динамически -->
+      </div>
+    </section>
+
+    <!-- 5. ПАНЕЛЬ МЕНТОРА (Создание курсов, управление тестами, ведомость) -->
+    <section id="section-mentor-courses" class="view-section d-none">
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+          <h2 class="fw-bold mb-1"><i class="bi bi-mortarboard me-2 text-primary"></i>Кабинет преподавателя (Ментора)</h2>
+          <p class="text-muted small mb-0">Управление курсами, банком тестов и успеваемостью студентов</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-success" onclick="openNewCourseModal()">
+            <i class="bi bi-plus-lg me-1"></i> Создать новый курс
+          </button>
+          <button class="btn btn-outline-primary" onclick="downloadGradesExcel()">
+            <i class="bi bi-file-earmark-excel me-1"></i> Ведомость в Excel
+          </button>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <h5 class="fw-bold mb-3">Мои курируемые курсы</h5>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>ID</th>
+                <th>Название</th>
+                <th>Компетенция</th>
+                <th>Уровень</th>
+                <th>Цена (BYN)</th>
+                <th>Модулей</th>
+                <th>Статус</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="mentorCoursesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. ПАНЕЛЬ АДМИНИСТРАТОРА (Аналитика, CRUD, импорт/экспорт, отчеты) -->
+    <section id="section-admin-dashboard" class="view-section d-none">
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+          <h2 class="fw-bold mb-1"><i class="bi bi-speedometer2 me-2 text-primary"></i>Панель администратора и аналитика</h2>
+          <p class="text-muted small mb-0">Сводные показатели эффективности, управление БД, экспорт/импорт и генерация отчетов</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-outline-primary" onclick="downloadGradesExcel()">
+            <i class="bi bi-file-earmark-excel me-1"></i> Excel (.xlsx)
+          </button>
+          <button class="btn btn-outline-primary" onclick="downloadAnalyticalWord()">
+            <i class="bi bi-file-earmark-word me-1"></i> Word (.docx)
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Карточки -->
+      <div class="row g-3 mb-4" id="kpiCardsContainer">
+        <!-- Рендер через JS -->
+      </div>
+
+      <!-- Графики аналитики -->
+      <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+          <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <h5 class="fw-bold mb-3">Успеваемость по компетенциям и уровням (средний балл %)</h5>
+            <div style="height: 320px;">
+              <canvas id="competencyChart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <h5 class="fw-bold mb-3">Популярность курсов (зачислено)</h5>
+            <div style="height: 320px;">
+              <canvas id="popularityChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Вкладки управления -->
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-white border-bottom p-0">
+          <ul class="nav nav-tabs card-header-tabs m-0 px-3" id="adminTabs">
+            <li class="nav-item">
+              <button class="nav-link active py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-users">
+                <i class="bi bi-people me-1"></i> Пользователи и роли
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-levels">
+                <i class="bi bi-sliders me-1"></i> Пороги уровней
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-finance">
+                <i class="bi bi-cash-coin me-1"></i> Валюты и скидки
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-import-export">
+                <i class="bi bi-arrow-left-right me-1"></i> Пакетный импорт/экспорт
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-audit">
+                <i class="bi bi-journal-text me-1"></i> Журнал аудита
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="card-body p-4 tab-content">
+          <!-- 1. Пользователи -->
+          <div class="tab-pane fade show active" id="tab-users">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>ID</th>
+                    <th>E-mail</th>
+                    <th>ФИО</th>
+                    <th>Роль</th>
+                    <th>Язык</th>
+                    <th>Статус</th>
+                    <th>Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="adminUsersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2. Уровни -->
+          <div class="tab-pane fade" id="tab-levels">
+            <div class="table-responsive max-w-700">
+              <table class="table table-hover align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Ранг</th>
+                    <th>Название уровня</th>
+                    <th>Мин. %</th>
+                    <th>Макс. %</th>
+                    <th>Сохранить</th>
+                  </tr>
+                </thead>
+                <tbody id="adminLevelsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 3. Финансы, валюты и скидки -->
+          <div class="tab-pane fade" id="tab-finance">
+            <div class="row g-4">
+              <div class="col-md-6">
+                <h6 class="fw-bold text-primary mb-3">Курсы валют относительно BYN</h6>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle">
+                    <thead><tr><th>Код</th><th>Курс к BYN</th><th>Обновить</th></tr></thead>
+                    <tbody id="adminCurrenciesTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <h6 class="fw-bold text-primary mb-0">Промокоды на скидку</h6>
+                  <button class="btn btn-sm btn-outline-success" onclick="openNewDiscountModal()">+ Создать</button>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle">
+                    <thead><tr><th>Промокод</th><th>Скидка</th><th>Срок действия</th></tr></thead>
+                    <tbody id="adminDiscountsTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Пакетный импорт / экспорт -->
+          <div class="tab-pane fade" id="tab-import-export">
+            <div class="row g-4">
+              <div class="col-md-6">
+                <div class="card p-3 bg-light border-0 rounded-3">
+                  <h6 class="fw-bold mb-3"><i class="bi bi-upload me-2 text-primary"></i>Пакетный импорт банка тестов</h6>
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">Целевой тест:</label>
+                    <select class="form-select form-select-sm" id="importTestSelect"></select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">Формат данных:</label>
+                    <select class="form-select form-select-sm" id="importFormatSelect">
+                      <option value="json">JSON</option>
+                      <option value="csv">CSV (разделитель ;)</option>
+                      <option value="xml">XML</option>
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">Содержимое файла (вставьте текст):</label>
+                    <textarea class="form-control font-monospace text-xs" id="importContentText" rows="6" placeholder='[{"question_text": "...", "difficulty": 2, "points": 10, "options": [{"option_text": "...", "is_correct": true}]}]'></textarea>
+                  </div>
+                  <button class="btn btn-primary btn-sm w-100" onclick="submitImportQuestions()">
+                    <i class="bi bi-box-arrow-in-down me-1"></i> Выполнить пакетный импорт
+                  </button>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <div class="card p-3 bg-light border-0 rounded-3">
+                  <h6 class="fw-bold mb-3"><i class="bi bi-download me-2 text-success"></i>Пакетный экспорт данных БД</h6>
+                  <p class="small text-muted mb-3">Выгрузка списков обучающихся, ведомостей успеваемости и прогресса:</p>
+                  <div class="d-grid gap-2">
+                    <a href="/api/export/csv" class="btn btn-outline-secondary text-start" download>
+                      <i class="bi bi-filetype-csv me-2 text-success"></i> Экспорт в CSV (.csv)
+                    </a>
+                    <a href="/api/export/json" class="btn btn-outline-secondary text-start" download>
+                      <i class="bi bi-filetype-json me-2 text-warning"></i> Экспорт в JSON (.json)
+                    </a>
+                    <a href="/api/export/xml" class="btn btn-outline-secondary text-start" download>
+                      <i class="bi bi-filetype-xml me-2 text-danger"></i> Экспорт в XML (.xml)
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. Аудит -->
+          <div class="tab-pane fade" id="tab-audit">
+            <div class="table-responsive">
+              <table class="table table-sm table-striped text-xs align-middle">
+                <thead><tr><th>ID</th><th>Время</th><th>Пользователь</th><th>Действие</th><th>Параметры (JSON)</th></tr></thead>
+                <tbody id="adminAuditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- МОДАЛЬНЫЕ ОКНА -->
+  <!-- ========================================================================= -->
+
+  <!-- Модальное окно Авторизации / Регистрации -->
+  <div class="modal fade" id="authModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold" id="authModalTitle">Вход в систему</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <form id="authForm" onsubmit="handleAuthSubmit(event)">
+            <div class="mb-3" id="nameFieldGroup" style="display: none;">
+              <label class="form-label small fw-semibold">ФИО</label>
+              <input type="text" class="form-control" id="authNameInput" placeholder="Иванов Иван Иванович">
+            </div>
+            <div class="mb-3" id="roleFieldGroup" style="display: none;">
+              <label class="form-label small fw-semibold">Роль в системе</label>
+              <select class="form-select" id="authRoleSelect">
+                <option value="STUDENT">Студент (Обучающийся)</option>
+                <option value="MENTOR">Преподаватель (Ментор)</option>
+                <option value="ADMIN">Администратор</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">E-mail</label>
+              <input type="email" class="form-control" id="authEmailInput" required placeholder="user@bsuir.by">
+            </div>
+            <div class="mb-4">
+              <label class="form-label small fw-semibold">Пароль (не менее 8 символов)</label>
+              <input type="password" class="form-control" id="authPasswordInput" required placeholder="••••••••">
+            </div>
+            <button type="submit" class="btn btn-primary w-100 fw-semibold py-2" id="authSubmitBtn">Войти</button>
+          </form>
+          <div class="text-center mt-3">
+            <a href="#" class="small text-decoration-none" id="authToggleLink" onclick="toggleAuthMode()">
+              Нет аккаунта? Зарегистрироваться
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно Корзины и оформления заказа -->
+  <div class="modal fade" id="cartModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold">
+            <i class="bi bi-cart3 me-2 text-primary"></i>Корзина курсов
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div id="cartItemsList" class="mb-4">
+            <!-- Элементы корзины -->
+          </div>
+
+          <div class="row g-3 bg-light p-3 rounded-3 mb-4">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Промокод на скидку:</label>
+              <div class="input-group">
+                <input type="text" class="form-control" id="cartPromoInput" placeholder="например ITAS20">
+                <button class="btn btn-outline-primary" onclick="applyCartPromo()">Применить</button>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Валюта расчета:</label>
+              <select class="form-select" id="cartCurrencySelect" onchange="changeCartCurrency()">
+                <option value="BYN">Белорусский рубль (BYN)</option>
+                <option value="USD">Доллар США (USD)</option>
+                <option value="RUB">Российский рубль (RUB)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <div>
+              <div class="text-muted small">Итого к оплате:</div>
+              <div class="fs-4 fw-bold text-primary" id="cartFinalTotalDisplay">0.00 BYN</div>
+              <div class="text-muted small" id="cartBynEquivalent"></div>
+            </div>
+            <button class="btn btn-success btn-lg px-4 fw-semibold" id="checkoutBtn" onclick="checkoutCart()">
+              <i class="bi bi-credit-card me-2"></i>Оформить заказ
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast для уведомлений -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="appToast" class="toast align-items-center text-white bg-primary border-0" role="alert">
+      <div class="d-flex">
+        <div class="toast-body" id="toastMessage">Уведомление</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap 5 Bundle JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Application JS -->
+  <script src="/js/app.js"></script>
+</body>
+</html>
