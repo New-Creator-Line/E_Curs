@@ -78,9 +78,20 @@ def evaluate_adaptive_test(student_id, test_id, selected_answers):
             """, (percentage, percentage))
             lvl_row = cur.fetchone()
             if not lvl_row:
-                cur.execute("SELECT level_id, name, rank_no FROM levels ORDER BY rank_no ASC LIMIT 1;")
+                # «Дырка» в порогах уровней: выбираем БЛИЖАЙШИЙ уровень,
+                # а не молча сбрасываем результат на минимальный.
+                cur.execute("""
+                    SELECT level_id, name, rank_no,
+                           LEAST(ABS(min_percent - %s), ABS(max_percent - %s)) AS distance
+                    FROM levels
+                    ORDER BY distance ASC, rank_no ASC
+                    LIMIT 1;
+                """, (percentage, percentage))
                 lvl_row = cur.fetchone()
-                
+                if not lvl_row:
+                    raise ValueError('Справочник уровней не настроен.')
+                print(f"[ADAPTIVE] P={percentage}% вне порогов, выбран ближайший уровень: {lvl_row[1]}")
+
             level_id, level_name, rank_no = lvl_row[0], lvl_row[1], lvl_row[2]
             
             # 3. Фиксация результата в test_results
@@ -107,9 +118,12 @@ def evaluate_adaptive_test(student_id, test_id, selected_answers):
             courses = [dict(zip(cols, row)) for row in cur.fetchall()]
             
             # Логирование в аудит
-            cur.execute("INSERT INTO audit_logs (user_id, action, details) VALUES (%s, %s, %s);",
+            cur.execute("INSERT INTO audit_logs (user_id, action, details) VALUES (%s, %s, %s::jsonb);",
                         (student_id, 'TEST_COMPLETED', 
                          f'{{"test_id": {test_id}, "score": {total_score}, "percentage": {percentage}, "level": "{level_name}"}}'))
+            # Лог учебной активности для GitHub-heatmap
+            cur.execute("INSERT INTO activity_logs (user_id, activity_type, ref_id, points) "
+                        "VALUES (%s, 'TEST_COMPLETED', %s, 3);", (student_id, test_id))
                          
         conn.commit()
         return {

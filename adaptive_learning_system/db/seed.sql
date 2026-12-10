@@ -38,22 +38,26 @@ ON CONFLICT (competency_id) DO NOTHING;
 
 SELECT setval('competencies_competency_id_seq', (SELECT MAX(competency_id) FROM competencies));
 
--- 5. Пользователи: Администратор, Ментор, Студенты
--- Пароль admin@bsuir.by: Admin123!
--- Пароль lappo@bsuir.by: Mentor123!
+-- 5. Пользователи: главный администратор — Савостикова Е.Д., менторы — Лаппо, студент — Смирнов
+-- Пароль admin@bsuir.by:  Mentor123!   (учебный аккаунт ментора)
+-- Пароль lappo@bsuir.by:  Mentor123!
 -- Пароль smirnov@bsuir.by: Student123!
--- Пароль savostikova@bsuir.by: Student123!
-INSERT INTO users (user_id, email, password_hash, full_name, role, preferred_language, is_active) VALUES
-(1, 'admin@bsuir.by', '$2b$12$UX2hB89PS3ro35BxUB/zc.lYs1Anen2VYU3otSPCVP8p0Uae1G9Y6', 'Лаппо Александр Иванович (Администратор)', 'ADMIN', 'ru', TRUE),
-(2, 'lappo@bsuir.by', '$2b$12$xRlT.lqY9fc.V/AQNHXvqOEgzSNz2sgTh/UXQGoa8r/ZHwJmiSsJW', 'Лаппо А. И. (Консультант/Ментор)', 'MENTOR', 'ru', TRUE),
-(3, 'smirnov@bsuir.by', '$2b$12$lkfm4saBH8LpoXdJ6LkhCuqz2qLPxnP2XhzjO19pcolUqemgUC.y6', 'Смирнов Алексей Владимирович', 'STUDENT', 'ru', TRUE),
-(4, 'savostikova@bsuir.by', '$2b$12$lkfm4saBH8LpoXdJ6LkhCuqz2qLPxnP2XhzjO19pcolUqemgUC.y6', 'Савостикова Екатерина Дмитриевна', 'STUDENT', 'ru', TRUE)
-ON CONFLICT (user_id) DO NOTHING;
+-- Пароль savostikova@bsuir.by: Admin123!  (главный администратор)
+INSERT INTO users (user_id, email, password_hash, full_name, role, preferred_language, is_active, is_verified) VALUES
+(1, 'admin@bsuir.by', '$2b$12$xRlT.lqY9fc.V/AQNHXvqOEgzSNz2sgTh/UXQGoa8r/ZHwJmiSsJW', 'Лаппо Александр Иванович (Ментор)', 'MENTOR', 'ru', TRUE, TRUE),
+(2, 'lappo@bsuir.by', '$2b$12$xRlT.lqY9fc.V/AQNHXvqOEgzSNz2sgTh/UXQGoa8r/ZHwJmiSsJW', 'Лаппо А. И. (Консультант/Ментор)', 'MENTOR', 'ru', TRUE, TRUE),
+(3, 'smirnov@bsuir.by', '$2b$12$lkfm4saBH8LpoXdJ6LkhCuqz2qLPxnP2XhzjO19pcolUqemgUC.y6', 'Смирнов Алексей Владимирович', 'STUDENT', 'ru', TRUE, TRUE),
+(4, 'savostikova@bsuir.by', '$2b$12$LSczRghzLDvY4MHgWguU1eVhqIZoarjKiknWRf8UkbmC2tkwj2Tpe', 'Савостикова Екатерина Дмитриевна', 'ADMIN', 'ru', TRUE, TRUE)
+ON CONFLICT (user_id) DO UPDATE SET
+    role = EXCLUDED.role,
+    is_active = TRUE,
+    is_verified = TRUE;
 
 SELECT setval('users_user_id_seq', (SELECT MAX(user_id) FROM users));
 
 -- Заполнение специализаций менторов и студентов
 INSERT INTO mentors (user_id, position, department, specialization) VALUES
+(1, 'Преподаватель', 'Кафедра ИТАС', 'Информационные системы и технологии'),
 (2, 'Доцент, к.т.н.', 'Кафедра ИТАС', 'Системы управления базами данных и проектирование ПО')
 ON CONFLICT (user_id) DO NOTHING;
 
@@ -170,7 +174,8 @@ INSERT INTO answer_options (question_id, option_text, is_correct) VALUES
 (7, 'Read Committed', TRUE),
 (7, 'Read Uncommitted', FALSE),
 (7, 'Repeatable Read', FALSE),
-(7, 'Serializable', FALSE);
+(7, 'Serializable', FALSE)
+ON CONFLICT (question_id, option_text) DO UPDATE SET is_correct = EXCLUDED.is_correct;
 
 -- Добавим контрольный пример сдачи теста для демонстрации (Студент Смирнов, 85%, Продвинутый)
 INSERT INTO test_results (result_id, student_id, test_id, score, max_score, percentage, level_id, taken_at) VALUES
@@ -185,3 +190,40 @@ INSERT INTO student_enrollments (enrollment_id, student_id, course_id, result_id
 ON CONFLICT (student_id, course_id) DO NOTHING;
 
 SELECT setval('student_enrollments_enrollment_id_seq', (SELECT MAX(enrollment_id) FROM student_enrollments));
+
+-- ==============================================================================
+-- 11. ДЕМОНСТРАЦИОННЫЕ ДАННЫЕ ЛИЧНОГО КАБИНЕТА (бонусы и активность)
+-- Все вставки идемпотентны и не сбрасывают реальные начисления при перезапуске.
+-- ==============================================================================
+INSERT INTO bonus_transactions (student_id, amount, reason, balance_after, comment, created_at)
+SELECT 4, 25.00, 'ADMIN_ADJUST', 25.00, 'Стартовый бонус демонстрационного аккаунта', NOW() - INTERVAL '3 days'
+WHERE NOT EXISTS (
+    SELECT 1 FROM bonus_transactions
+    WHERE student_id = 4 AND reason = 'ADMIN_ADJUST' AND comment LIKE 'Стартовый бонус%'
+);
+
+-- Сверка баланса с журналом бонусных транзакций (инвариант целостности)
+UPDATE users u
+SET bonus_balance = COALESCE((
+        SELECT SUM(bt.amount) FROM bonus_transactions bt WHERE bt.student_id = u.user_id
+    ), 0)
+WHERE EXISTS (SELECT 1 FROM bonus_transactions bt WHERE bt.student_id = u.user_id);
+
+INSERT INTO activity_logs (activity_id, user_id, activity_type, ref_id, points, created_at) VALUES
+(1, 4, 'LOGIN', NULL, 1, NOW() - INTERVAL '1 day'),
+(2, 4, 'COURSE_VIEW', 1, 1, NOW() - INTERVAL '1 day'),
+(3, 4, 'MODULE_COMPLETED', 1, 2, NOW() - INTERVAL '2 day'),
+(4, 4, 'TEST_COMPLETED', 1, 3, NOW() - INTERVAL '4 day'),
+(5, 4, 'COURSE_VIEW', 3, 1, NOW() - INTERVAL '9 day'),
+(6, 4, 'MODULE_COMPLETED', 3, 2, NOW() - INTERVAL '12 day'),
+(7, 4, 'MODULE_COMPLETED', 3, 2, NOW() - INTERVAL '18 day'),
+(8, 4, 'ORDER_PAID', NULL, 2, NOW() - INTERVAL '25 day'),
+(9, 4, 'LOGIN', NULL, 1, NOW() - INTERVAL '33 day'),
+(10, 4, 'TEST_COMPLETED', 1, 3, NOW() - INTERVAL '47 day'),
+(11, 3, 'MODULE_COMPLETED', 3, 2, NOW() - INTERVAL '1 day'),
+(12, 3, 'MODULE_COMPLETED', 3, 2, NOW() - INTERVAL '3 day')
+ON CONFLICT (activity_id) DO NOTHING;
+
+SELECT setval('activity_logs_activity_id_seq', (SELECT MAX(activity_id) FROM activity_logs));
+SELECT setval('bonus_transactions_bonus_tx_id_seq', (SELECT MAX(bonus_tx_id) FROM bonus_transactions));
+

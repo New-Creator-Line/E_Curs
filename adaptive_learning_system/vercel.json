@@ -2,7 +2,14 @@
   "version": 2,
   "functions": {
     "api/index.py": {
-      "includeFiles": "static/**"
+      "includeFiles": [
+        "static/**",
+        "assets/**",
+        "server.py",
+        "services/**",
+        "db/**"
+      ],
+      "maxDuration": 30
     }
   },
   "rewrites": [

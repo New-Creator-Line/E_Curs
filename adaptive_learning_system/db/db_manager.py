@@ -95,8 +95,24 @@ def get_connection():
     return conn
 
 def release_connection(conn, close=False):
-    """Вернуть соединение обратно в пул."""
+    """
+    Вернуть соединение обратно в пул.
+
+    Перед возвратом обязательно завершаем неявную транзакцию: иначе соединение
+    остаётся в состоянии «idle in transaction» и удерживает блокировки таблиц,
+    из-за чего миграции и запросы других процессов зависают.
+    """
     if _connection_pool and conn:
+        if not close and not conn.closed:
+            try:
+                from psycopg2.extensions import TRANSACTION_STATUS_IDLE
+                if conn.get_transaction_status() != TRANSACTION_STATUS_IDLE:
+                    conn.rollback()
+            except Exception:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
         _connection_pool.putconn(conn, close=close)
 
 def execute_query(sql, params=None, fetch_all=False, fetch_one=False, commit=False):
@@ -161,14 +177,22 @@ def execute_script(file_path):
         release_connection(conn)
 
 def initialize_database():
-    """Полная инициализация структуры БД и начальных данных."""
+    """Полная идемпотентная инициализация структуры БД и начальных данных.
+
+    Порядок важен: schema.sql создаёт таблицы, migrations.sql доводит уже
+    существующую БД до актуальной версии (верификация, бонусы, активность),
+    seed.sql наполняет справочники без дублирования строк.
+    """
     current_dir = os.path.dirname(os.path.abspath(__file__))
     schema_path = os.path.join(current_dir, 'schema.sql')
+    migrations_path = os.path.join(current_dir, 'migrations.sql')
     seed_path = os.path.join(current_dir, 'seed.sql')
-    
-    print("Применение схемы DDL (18 таблиц, 3НФ)...")
+
+    print("Применение схемы DDL (23 таблицы, 3НФ)...")
     execute_script(schema_path)
-    print("Сидирование демонстрационных данных...")
+    print("Применение миграций (верификация e-mail, бонусы, активность)...")
+    execute_script(migrations_path)
+    print("Сидирование демонстрационных данных (идемпотентно)...")
     execute_script(seed_path)
     print("База данных PostgreSQL готова к работе!")
 

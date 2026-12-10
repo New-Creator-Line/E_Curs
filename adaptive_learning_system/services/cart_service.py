@@ -11,6 +11,14 @@ def add_to_cart(student_id, course_id):
     Добавление курса в корзину (Листинг 3.8).
     Конструкция ON CONFLICT DO NOTHING предотвращает дубли.
     """
+    available = execute_query(
+        "SELECT course_id FROM courses WHERE course_id = %s "
+        "AND is_deleted = FALSE AND status = 'active';",
+        (course_id,), fetch_one=True
+    )
+    if not available:
+        raise ValueError('Курс недоступен для записи (удалён или снят с публикации).')
+
     sql = """
         INSERT INTO cart_items (student_id, course_id)
         VALUES (%s, %s)
@@ -64,7 +72,7 @@ def get_cart_details(student_id, currency_code='BYN', promo_code=None):
         JOIN levels lvl ON c.level_id = lvl.level_id
         JOIN mentors m ON c.mentor_id = m.user_id
         JOIN users u ON m.user_id = u.user_id
-        WHERE ci.student_id = %s
+        WHERE ci.student_id = %s AND c.is_deleted = FALSE
         ORDER BY ci.added_at DESC;
     """
     items = execute_query(items_sql, (student_id,), fetch_all=True)

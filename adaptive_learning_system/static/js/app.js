@@ -11,6 +11,7 @@ const I18N = {
   ru: {
     nav_home: "Главная",
     nav_catalog: "Каталог курсов",
+    nav_cabinet: "Личный кабинет",
     nav_adaptive: "Входной тест",
     nav_my_courses: "Моё обучение",
     nav_mentor: "Панель ментора",
@@ -24,8 +25,8 @@ const I18N = {
     demo_quick_login: "Быстрый демо-вход для защиты:",
     feat_adaptive_title: "Адаптивная траектория",
     feat_adaptive_desc: "Входное тестирование диагностирует ваш уровень знаний по шкале БГУИР и подбирает персональный учебный план.",
-    feat_db_title: "Чистый SQL и PostgreSQL 16",
-    feat_db_desc: "18 таблиц в 3-й нормальной форме, ACID-транзакции, защита от SQL-инъекций и отсутствие тяжелых ORM.",
+    feat_db_title: "Чистый SQL и PostgreSQL 15",
+    feat_db_desc: "23 таблицы в 3-й нормальной форме, ACID-транзакции, защита от SQL-инъекций и отсутствие тяжелых ORM.",
     feat_reports_title: "Отчеты и сертификаты",
     feat_reports_desc: "Генерация официальных сертификатов в PDF, ведомостей успеваемости в Excel и аналитики в Word.",
     catalog_title: "Каталог образовательных программ",
@@ -39,11 +40,19 @@ const I18N = {
     in_cart: "В корзине",
     modules_count: "модулей",
     mentor: "Ментор",
-    level: "Уровень"
+    level: "Уровень",
+    cabinet_bonus: "Бонусный баланс",
+    cabinet_bonus_hint: "BYN · кэшбэк 5% с покупок и награды за курсы",
+    cabinet_spend: "Потратить на курс",
+    cabinet_activity: "Активность за последний год",
+    cabinet_skills: "Матрица освоенных компетенций",
+    cabinet_orders: "История заказов, скидок и бонусов",
+    cabinet_broadcast: "Системная рассылка e-mail"
   },
   en: {
     nav_home: "Home",
     nav_catalog: "Course Catalog",
+    nav_cabinet: "My Cabinet",
     nav_adaptive: "Placement Test",
     nav_my_courses: "My Learning",
     nav_mentor: "Mentor Panel",
@@ -57,7 +66,7 @@ const I18N = {
     demo_quick_login: "Quick demo sign-in for defense:",
     feat_adaptive_title: "Adaptive Learning Track",
     feat_adaptive_desc: "Entry test diagnoses your skill level according to BSUIR criteria and builds a personalized learning plan.",
-    feat_db_title: "Pure SQL & PostgreSQL 16",
+    feat_db_title: "Pure SQL & PostgreSQL 15",
     feat_db_desc: "18 tables in 3NF, ACID transactions, full SQL-injection protection, and no heavy ORMs.",
     feat_reports_title: "Reports & Certificates",
     feat_reports_desc: "Automated generation of official PDF certificates, Excel gradebooks, and Word analytical briefs.",
@@ -72,7 +81,14 @@ const I18N = {
     in_cart: "In Cart",
     modules_count: "modules",
     mentor: "Mentor",
-    level: "Level"
+    level: "Level",
+    cabinet_bonus: "Bonus Balance",
+    cabinet_bonus_hint: "BYN · 5% cashback on purchases and course rewards",
+    cabinet_spend: "Spend on a Course",
+    cabinet_activity: "Activity Over the Last Year",
+    cabinet_skills: "Acquired Competencies Matrix",
+    cabinet_orders: "Orders, Discounts and Bonuses History",
+    cabinet_broadcast: "System E-mail Broadcast"
   }
 };
 
@@ -88,10 +104,10 @@ let chartInstances = {};
 // 2. ИНИЦИАЛИЗАЦИЯ И СЕТЕВЫЕ МЕТОДЫ
 // ==============================================================================
 document.addEventListener('DOMContentLoaded', async () => {
+  applyLanguage(currentLang);
   await checkAuth();
   await loadCompetenciesAndLevels();
-  await loadCatalogCourses();
-  applyLanguage(currentLang);
+  navigate('catalog');
 });
 
 async function apiRequest(endpoint, method = 'GET', body = null) {
@@ -105,9 +121,21 @@ async function apiRequest(endpoint, method = 'GET', body = null) {
   const res = await fetch(endpoint, options);
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error || 'Ошибка запроса к серверу');
+    const err = new Error(data.error || 'Ошибка запроса к серверу');
+    err.status = res.status;
+    err.data = data;
+    throw err;
   }
   return data;
+}
+
+function esc(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function showToast(message, isError = false) {
@@ -145,7 +173,61 @@ function applyLanguage(lang) {
 // ==============================================================================
 // 4. НАВИГАЦИЯ ПО РАЗДЕЛАМ (SPA)
 // ==============================================================================
+const SECTION_ROLES = {
+  'adaptive-test': ['STUDENT'],
+  'my-courses': ['STUDENT'],
+  'mentor-courses': ['MENTOR', 'ADMIN'],
+  'admin-dashboard': ['ADMIN']
+};
+let pendingSection = null;
+
+function sectionAllowed(sectionId, role) {
+  const allowed = SECTION_ROLES[sectionId];
+  return !allowed || allowed.includes(role);
+}
+
+function defaultSectionFor(role) {
+  if (role === 'ADMIN') return 'admin-dashboard';
+  if (role === 'MENTOR') return 'mentor-courses';
+  return 'catalog';
+}
+
+function requireAuth(sectionId) {
+  if (!currentUser) {
+    pendingSection = sectionId;
+    openAuthModal('login');
+    return false;
+  }
+  if (!sectionAllowed(sectionId, currentUser.role)) {
+    showToast('Недостаточно прав для этого раздела', true);
+    return false;
+  }
+  navigate(sectionId);
+  return true;
+}
+
+function goAfterLogin() {
+  const target = pendingSection;
+  pendingSection = null;
+  if (target && sectionAllowed(target, currentUser.role)) {
+    navigate(target);
+    return;
+  }
+  navigate(defaultSectionFor(currentUser.role));
+}
+
 function navigate(sectionId) {
+  if (!currentUser && SECTION_ROLES[sectionId]) {
+    pendingSection = sectionId;
+    openAuthModal('login');
+    return;
+  }
+  if (currentUser && !sectionAllowed(sectionId, currentUser.role)) {
+    showToast('Недостаточно прав для этого раздела', true);
+    navigate('catalog');
+    return;
+  }
+
   document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('d-none'));
   const target = document.getElementById(`section-${sectionId}`);
   if (target) {
@@ -160,6 +242,7 @@ function navigate(sectionId) {
     loadCatalogCourses();
   } else if (sectionId === 'my-courses') {
     loadMyCourses();
+    loadStudentCabinet();
   } else if (sectionId === 'mentor-courses') {
     loadMentorCourses();
   } else if (sectionId === 'admin-dashboard') {
@@ -194,22 +277,23 @@ function updateUserUI() {
   const studentOnly = document.querySelectorAll('.student-only');
   const mentorOnly = document.querySelectorAll('.mentor-only');
   const adminOnly = document.querySelectorAll('.admin-only');
+  const guestOnly = document.querySelectorAll('.guest-only');
 
   studentOnly.forEach(el => el.classList.add('d-none'));
   mentorOnly.forEach(el => el.classList.add('d-none'));
   adminOnly.forEach(el => el.classList.add('d-none'));
 
   if (!currentUser) {
+    guestOnly.forEach(el => el.classList.remove('d-none'));
     authNav.innerHTML = `
       <button class="btn btn-warning text-dark fw-semibold btn-sm px-3" onclick="openAuthModal('login')">
         <i class="bi bi-box-arrow-in-right me-1"></i> <span data-i18n="btn_login">${I18N[currentLang].btn_login}</span>
       </button>
     `;
-    document.getElementById('homeGuestActions')?.classList.remove('d-none');
     return;
   }
 
-  document.getElementById('homeGuestActions')?.classList.add('d-none');
+  guestOnly.forEach(el => el.classList.add('d-none'));
 
   if (currentUser.role === 'STUDENT') {
     studentOnly.forEach(el => el.classList.remove('d-none'));
@@ -249,19 +333,25 @@ function openAuthModal(mode = 'login') {
   const modalTitle = document.getElementById('authModalTitle');
   const nameField = document.getElementById('nameFieldGroup');
   const roleField = document.getElementById('roleFieldGroup');
+  const notice = document.getElementById('registerNotice');
+  const forgotBlock = document.getElementById('forgotBlock');
   const submitBtn = document.getElementById('authSubmitBtn');
   const toggleLink = document.getElementById('authToggleLink');
+
+  if (roleField) roleField.style.display = "none";
 
   if (mode === 'register') {
     modalTitle.textContent = "Регистрация нового пользователя";
     nameField.style.display = "block";
-    roleField.style.display = "block";
+    if (notice) notice.classList.remove('d-none');
+    if (forgotBlock) forgotBlock.classList.add('d-none');
     submitBtn.textContent = "Зарегистрироваться";
     toggleLink.textContent = "Уже есть аккаунт? Войти";
   } else {
     modalTitle.textContent = "Вход в систему";
     nameField.style.display = "none";
-    roleField.style.display = "none";
+    if (notice) notice.classList.add('d-none');
+    if (forgotBlock) forgotBlock.classList.remove('d-none');
     submitBtn.textContent = "Войти";
     toggleLink.textContent = "Нет аккаунта? Зарегистрироваться";
   }
@@ -276,26 +366,33 @@ function toggleAuthMode() {
 
 async function handleAuthSubmit(e) {
   e.preventDefault();
-  const email = document.getElementById('authEmailInput').value;
+  const email = document.getElementById('authEmailInput').value.trim();
   const password = document.getElementById('authPasswordInput').value;
-  const full_name = document.getElementById('authNameInput').value;
-  const role = document.getElementById('authRoleSelect').value;
+  const full_name = document.getElementById('authNameInput').value.trim();
 
   try {
     if (authMode === 'register') {
-      const res = await apiRequest('/api/auth/register', 'POST', { email, password, full_name, role });
-      currentUser = res.user;
-      showToast("Регистрация успешна! Добро пожаловать.");
-    } else {
-      const res = await apiRequest('/api/auth/login', 'POST', { email, password });
-      currentUser = res.user;
-      showToast("Успешный вход в систему!");
+      // Роль не отправляется: сервер всегда создаёт STUDENT
+      const res = await apiRequest('/api/auth/register', 'POST', { email, password, full_name });
+      bootstrap.Modal.getInstance(document.getElementById('authModal')).hide();
+      showVerifyModal(email);
+      showToast(res.message || 'Проверьте почту и введите код подтверждения');
+      return;
     }
+    const res = await apiRequest('/api/auth/login', 'POST', { email, password });
+    currentUser = res.user;
     bootstrap.Modal.getInstance(document.getElementById('authModal')).hide();
     updateUserUI();
     loadCartBadge();
-    navigate('catalog');
+    goAfterLogin();
+    showToast("Успешный вход в систему!");
   } catch (err) {
+    if (err.data && err.data.needs_verification) {
+      bootstrap.Modal.getInstance(document.getElementById('authModal')).hide();
+      showVerifyModal(err.data.email || email);
+      showToast(err.message, true);
+      return;
+    }
     showToast(err.message, true);
   }
 }
@@ -304,16 +401,12 @@ async function quickLogin(email, password) {
   try {
     const res = await apiRequest('/api/auth/login', 'POST', { email, password });
     currentUser = res.user;
+    const modal = bootstrap.Modal.getInstance(document.getElementById('authModal'));
+    if (modal) modal.hide();
     updateUserUI();
     loadCartBadge();
     showToast(`Вы вошли как ${currentUser.full_name} (${currentUser.role})`);
-    if (currentUser.role === 'ADMIN') {
-      navigate('admin-dashboard');
-    } else if (currentUser.role === 'MENTOR') {
-      navigate('mentor-courses');
-    } else {
-      navigate('catalog');
-    }
+    goAfterLogin();
   } catch (err) {
     showToast(err.message, true);
   }
@@ -322,8 +415,9 @@ async function quickLogin(email, password) {
 async function logoutUser() {
   await apiRequest('/api/auth/logout', 'POST');
   currentUser = null;
+  pendingSection = null;
   updateUserUI();
-  navigate('home');
+  navigate('catalog');
   showToast("Вы успешно вышли из системы.");
 }
 
@@ -399,17 +493,17 @@ function renderCoursesGrid(courses) {
       <div class="card h-100 course-card rounded-4 p-4 shadow-sm bg-white d-flex flex-column justify-content-between">
         <div>
           <div class="d-flex justify-content-between align-items-start mb-2">
-            <span class="course-badge-level level-${c.level_id}">${c.level_name}</span>
-            <span class="fw-bold fs-5 text-primary">${c.price_byn.toFixed(2)} BYN</span>
+            <span class="course-badge-level level-${c.level_id}">${esc(c.level_name)}</span>
+            <span class="fw-bold fs-5 text-primary">${Number(c.price_byn).toFixed(2)} BYN</span>
           </div>
-          <h5 class="fw-bold text-dark mb-2">${c.title}</h5>
-          <p class="text-muted small mb-3">${c.description}</p>
+          <h5 class="fw-bold text-dark mb-2">${esc(c.title)}</h5>
+          <p class="text-muted small mb-3">${esc(c.description)}</p>
         </div>
 
         <div>
           <div class="border-top pt-3 mb-3 d-flex justify-content-between text-muted small">
             <span><i class="bi bi-layers me-1"></i>${c.modules_count} модулей</span>
-            <span><i class="bi bi-person me-1"></i>${c.mentor_name.split(' ')[0]}</span>
+            <span><i class="bi bi-person me-1"></i>${esc((c.mentor_name || '').split(' ')[0])}</span>
           </div>
           <button class="btn btn-primary w-100 fw-semibold" onclick="handleAddToCart(${c.course_id})">
             <i class="bi bi-cart-plus me-1"></i> В корзину
@@ -457,6 +551,7 @@ async function renderCart() {
   try {
     const cart = await apiRequest(`/api/cart?currency=${curr}&promo=${encodeURIComponent(promo)}`);
     currentCart = cart;
+    syncCartBonusUI(cart);
 
     const listEl = document.getElementById('cartItemsList');
     if (cart.count === 0) {
@@ -464,6 +559,7 @@ async function renderCart() {
       document.getElementById('cartFinalTotalDisplay').textContent = `0.00 ${curr}`;
       document.getElementById('cartBynEquivalent').textContent = '';
       document.getElementById('checkoutBtn').disabled = true;
+      document.getElementById('cartBonusHint').textContent = '';
       return;
     }
 
@@ -484,16 +580,35 @@ async function renderCart() {
       </div>
     `).join('');
 
-    let totalStr = `${cart.total_original.toFixed(2)} ${curr}`;
+    const bonusCheck = document.getElementById('useBonusCheck');
+    const useBonus = (bonusCheck && bonusCheck.checked)
+      ? Math.min(Number(cart.max_bonus_byn || 0), Number(cart.total_byn || 0))
+      : 0;
+    const rate = Number(cart.exchange_rate || 1);
+    const payableByn = Math.max(0, Number(cart.total_byn || 0) - useBonus);
+    const payableOriginal = Math.max(0, Number(cart.total_original || 0) - useBonus / rate);
+
+    let totalStr = `${payableOriginal.toFixed(2)} ${curr}`;
     if (cart.discount_percent > 0) {
       totalStr += ` (скидка ${cart.discount_percent}%)`;
     }
     document.getElementById('cartFinalTotalDisplay').textContent = totalStr;
 
     if (curr !== 'BYN') {
-      document.getElementById('cartBynEquivalent').textContent = `Эквивалент: ${cart.total_byn.toFixed(2)} BYN`;
+      document.getElementById('cartBynEquivalent').textContent = `Эквивалент: ${payableByn.toFixed(2)} BYN`;
     } else {
       document.getElementById('cartBynEquivalent').textContent = '';
+    }
+
+    const hintEl = document.getElementById('cartBonusHint');
+    if (hintEl) {
+      if (useBonus > 0) {
+        hintEl.textContent = `Будет списано ${useBonus.toFixed(2)} BYN. Кэшбэк 5%: +${(payableByn * 0.05).toFixed(2)} BYN`;
+      } else if (Number(cart.max_bonus_byn || 0) > 0) {
+        hintEl.textContent = `Доступно к списанию: ${Number(cart.max_bonus_byn).toFixed(2)} BYN`;
+      } else {
+        hintEl.textContent = '';
+      }
     }
 
     document.getElementById('cartBadge').textContent = cart.count;
@@ -527,10 +642,21 @@ async function handleRemoveFromCart(courseId) {
 async function checkoutCart() {
   const curr = document.getElementById('cartCurrencySelect').value || 'BYN';
   const promo = document.getElementById('cartPromoInput').value;
+  const bonusCheck = document.getElementById('useBonusCheck');
+  const useBonus = (bonusCheck && bonusCheck.checked && currentCart)
+    ? Math.min(Number(currentCart.max_bonus_byn || 0), Number(currentCart.total_byn || 0))
+    : 0;
   try {
-    const res = await apiRequest('/api/cart/checkout', 'POST', { currency_code: curr, promo_code: promo });
+    const res = await apiRequest('/api/cart/checkout', 'POST', {
+      currency_code: curr,
+      promo_code: promo,
+      use_bonus_byn: useBonus
+    });
     bootstrap.Modal.getInstance(document.getElementById('cartModal')).hide();
-    showToast(`Заказ №${res.order.order_id} успешно оплачен! Курсы зачислены.`);
+    const o = res.order;
+    let msg = 'Заказ №' + o.order_id + ' оплачен. Курсы зачислены.';
+    if (o.bonus_earned_byn > 0) msg += ' Кэшбэк: +' + Number(o.bonus_earned_byn).toFixed(2) + ' BYN.';
+    showToast(msg);
     loadCartBadge();
     navigate('my-courses');
   } catch (err) {
@@ -740,24 +866,74 @@ async function handleAdvanceModule(courseId) {
 // ==============================================================================
 // 10. ПАНЕЛЬ МЕНТОРА (CRUD КУРСОВ)
 // ==============================================================================
+let mentorCoursesCache = [];
+
+function requestStatusBadge(status) {
+  if (status === 'APPROVED') return '<span class="badge bg-success">Одобрена</span>';
+  if (status === 'REJECTED') return '<span class="badge bg-danger">Отклонена</span>';
+  return '<span class="badge bg-warning text-dark">На рассмотрении</span>';
+}
+
+function courseStatusBadge(status) {
+  if (status === 'active') return '<span class="badge bg-success">Активен</span>';
+  if (status === 'draft') return '<span class="badge bg-warning text-dark">Черновик</span>';
+  return '<span class="badge bg-secondary">Архив</span>';
+}
+
 async function loadMentorCourses() {
   try {
-    const courses = await apiRequest('/api/courses');
+    const courses = await apiRequest('/api/mentor/courses');
+    mentorCoursesCache = courses;
     const tbody = document.getElementById('mentorCoursesTableBody');
-    tbody.innerHTML = courses.map(c => `
+    if (!courses.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">У вас пока нет курсов</td></tr>';
+    } else {
+      tbody.innerHTML = courses.map(c => `
+        <tr>
+          <td>${c.course_id}</td>
+          <td class="fw-semibold">${esc(c.title)}</td>
+          <td><span class="badge bg-light text-dark">${esc(c.competency_name)}</span></td>
+          <td><span class="badge bg-primary bg-opacity-10 text-primary">${esc(c.level_name)}</span></td>
+          <td>${Number(c.price_byn).toFixed(2)}</td>
+          <td>${c.modules_count}</td>
+          <td>${courseStatusBadge(c.status)}</td>
+          <td class="text-nowrap">
+            <button class="btn btn-outline-primary btn-sm" title="Запросить редактирование"
+                    onclick="openCourseRequest(${c.course_id}, 'EDIT')">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-outline-danger btn-sm" title="Запросить удаление"
+                    onclick="openCourseRequest(${c.course_id}, 'DELETE')">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+    await loadMentorRequests();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadMentorRequests() {
+  try {
+    const requests = await apiRequest('/api/mentor/course-requests');
+    const tbody = document.getElementById('mentorRequestsTableBody');
+    if (!tbody) return;
+    if (!requests.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Заявок пока нет</td></tr>';
+      return;
+    }
+    tbody.innerHTML = requests.map(req => `
       <tr>
-        <td>${c.course_id}</td>
-        <td class="fw-semibold">${c.title}</td>
-        <td><span class="badge bg-light text-dark">${c.competency_name}</span></td>
-        <td><span class="badge bg-primary bg-opacity-10 text-primary">${c.level_name}</span></td>
-        <td>${c.price_byn.toFixed(2)}</td>
-        <td>${c.modules_count}</td>
-        <td><span class="badge ${c.status === 'active' ? 'bg-success' : 'bg-secondary'}">${c.status}</span></td>
-        <td>
-          <button class="btn btn-outline-danger btn-sm" onclick="handleDeleteCourse(${c.course_id})">
-            <i class="bi bi-trash"></i>
-          </button>
-        </td>
+        <td>${req.request_id}</td>
+        <td class="fw-semibold">${esc(req.course_title)}</td>
+        <td>${req.request_type === 'EDIT' ? 'Редактирование' : 'Удаление'}</td>
+        <td class="small">${esc(req.reason)}</td>
+        <td>${requestStatusBadge(req.status)}</td>
+        <td class="small text-muted">${esc(req.admin_comment || '—')}</td>
+        <td class="small text-muted">${esc(String(req.created_at).slice(0, 19))}</td>
       </tr>
     `).join('');
   } catch (err) {
@@ -765,12 +941,59 @@ async function loadMentorCourses() {
   }
 }
 
-async function handleDeleteCourse(courseId) {
-  if (!confirm("Вы уверены, что хотите удалить данный курс?")) return;
+function openCourseRequest(courseId, type) {
+  const course = mentorCoursesCache.find(c => Number(c.course_id) === Number(courseId));
+  if (!course) {
+    showToast('Курс не найден в списке', true);
+    return;
+  }
+  document.getElementById('reqCourseId').value = courseId;
+  document.getElementById('reqCourseType').value = type;
+  document.getElementById('reqCourseName').textContent = course.title;
+  document.getElementById('courseRequestTitle').textContent =
+    type === 'EDIT' ? 'Заявка на редактирование курса' : 'Заявка на удаление курса';
+  document.getElementById('reqEditFields').classList.toggle('d-none', type !== 'EDIT');
+  document.getElementById('reqCourseTitleInput').value = course.title || '';
+  document.getElementById('reqCourseDescriptionInput').value = course.description || '';
+  document.getElementById('reqCoursePriceInput').value = course.price_byn;
+  document.getElementById('reqCourseStatusInput').value = course.status || 'active';
+  document.getElementById('reqReasonInput').value = '';
+  new bootstrap.Modal(document.getElementById('courseRequestModal')).show();
+}
+
+async function submitCourseRequest() {
+  const courseId = Number(document.getElementById('reqCourseId').value);
+  const type = document.getElementById('reqCourseType').value;
+  const reason = document.getElementById('reqReasonInput').value.trim();
+  if (reason.length < 5) {
+    showToast('Укажите причину заявки (не менее 5 символов)', true);
+    return;
+  }
+
+  const payload = { course_id: courseId, request_type: type, reason: reason };
+  if (type === 'EDIT') {
+    const proposed = {
+      title: document.getElementById('reqCourseTitleInput').value.trim(),
+      description: document.getElementById('reqCourseDescriptionInput').value.trim(),
+      price_byn: Number(document.getElementById('reqCoursePriceInput').value),
+      status: document.getElementById('reqCourseStatusInput').value
+    };
+    if (!proposed.title || proposed.title.length < 3) {
+      showToast('Название курса должно содержать не менее 3 символов', true);
+      return;
+    }
+    if (Number.isNaN(proposed.price_byn) || proposed.price_byn < 0) {
+      showToast('Укажите корректную стоимость курса', true);
+      return;
+    }
+    payload.proposed_data = proposed;
+  }
+
   try {
-    await apiRequest(`/api/courses/${courseId}`, 'DELETE');
-    showToast("Курс успешно удален!");
-    loadMentorCourses();
+    await apiRequest('/api/mentor/course-requests', 'POST', payload);
+    bootstrap.Modal.getInstance(document.getElementById('courseRequestModal')).hide();
+    showToast('Заявка отправлена администратору');
+    await loadMentorRequests();
   } catch (err) {
     showToast(err.message, true);
   }
@@ -849,6 +1072,11 @@ async function loadAdminDashboard() {
 
     // 7. Справочник тестов для импорта
     loadImportTests();
+
+    // 8. Управление курсами, заявки менторов и логи писем
+    loadAdminCourses();
+    loadAdminRequests();
+    loadEmailLogs();
   } catch (err) {
     showToast(err.message, true);
   }
@@ -904,14 +1132,18 @@ async function renderAdminCharts() {
 }
 
 async function loadAdminUsers() {
-  const users = await apiRequest('/api/users');
+  const search = (document.getElementById('adminUserSearch') || {}).value || '';
+  const role = (document.getElementById('adminUserRoleFilter') || {}).value || '';
+  const sort = (document.getElementById('adminUserSort') || {}).value || 'user_id';
+  const qs = new URLSearchParams({ search: search, role: role, sort_by: sort });
+  const users = await apiRequest('/api/users?' + qs.toString());
   document.getElementById('adminUsersTableBody').innerHTML = users.map(u => `
     <tr>
       <td>${u.user_id}</td>
-      <td>${u.email}</td>
-      <td class="fw-semibold">${u.full_name}</td>
-      <td><span class="badge bg-secondary">${u.role}</span></td>
-      <td><span class="badge bg-light text-dark text-uppercase">${u.preferred_language}</span></td>
+      <td>${esc(u.email)}</td>
+      <td class="fw-semibold">${esc(u.full_name)}</td>
+      <td><span class="badge bg-secondary">${esc(u.role)}</span></td>
+      <td><span class="badge bg-light text-dark text-uppercase">${esc(u.preferred_language)}</span></td>
       <td>
         <span class="badge ${u.is_active ? 'bg-success' : 'bg-danger'}">
           ${u.is_active ? 'Активен' : 'Заблокирован'}
@@ -1020,10 +1252,10 @@ async function loadAdminAudit() {
   document.getElementById('adminAuditTableBody').innerHTML = logs.map(l => `
     <tr>
       <td>${l.log_id}</td>
-      <td class="text-muted">${l.created_at.slice(0, 19)}</td>
-      <td>${l.email || 'Система'}</td>
-      <td><span class="badge bg-light text-dark">${l.action}</span></td>
-      <td class="font-monospace text-xs">${typeof l.details === 'object' ? JSON.stringify(l.details) : (l.details || '')}</td>
+      <td class="text-muted">${esc(String(l.created_at).slice(0, 19))}</td>
+      <td>${esc(l.email || 'Система')}</td>
+      <td><span class="badge bg-light text-dark">${esc(l.action)}</span></td>
+      <td class="font-monospace text-xs">${esc(typeof l.details === 'object' ? JSON.stringify(l.details) : (l.details || ''))}</td>
     </tr>
   `).join('');
 }
@@ -1059,6 +1291,260 @@ async function submitImportQuestions() {
   }
 }
 
+// ==============================================================================
+// 11.1 АДМИН: УПРАВЛЕНИЕ КУРСАМИ
+// ==============================================================================
+let adminCoursesCache = [];
+
+async function loadAdminCourses() {
+  const tbody = document.getElementById('adminCoursesTableBody');
+  if (!tbody) return;
+  try {
+    const search = (document.getElementById('adminCourseSearch') || {}).value || '';
+    const status = (document.getElementById('adminCourseStatus') || {}).value || '';
+    const qs = new URLSearchParams({ search: search, status: status });
+    const courses = await apiRequest('/api/admin/courses?' + qs.toString());
+    adminCoursesCache = courses;
+    if (!courses.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Курсы не найдены</td></tr>';
+      return;
+    }
+    tbody.innerHTML = courses.map(c => `
+      <tr>
+        <td>${c.course_id}</td>
+        <td class="fw-semibold">${esc(c.title)}</td>
+        <td class="small">${esc(c.mentor_name)}</td>
+        <td>${Number(c.price_byn).toFixed(2)}</td>
+        <td>${c.modules_count}</td>
+        <td>${courseStatusBadge(c.status)}</td>
+        <td class="text-nowrap">
+          <button class="btn btn-outline-primary btn-sm" onclick="openAdminCourseEdit(${c.course_id})">
+            <i class="bi bi-pencil"></i> Изменить
+          </button>
+          <button class="btn btn-outline-danger btn-sm" onclick="handleAdminDeleteCourse(${c.course_id})">
+            <i class="bi bi-trash"></i> Удалить
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function openAdminCourseEdit(courseId) {
+  const course = adminCoursesCache.find(c => Number(c.course_id) === Number(courseId));
+  if (!course) {
+    showToast('Курс не найден', true);
+    return;
+  }
+  document.getElementById('adminCourseId').value = course.course_id;
+  document.getElementById('adminCourseTitleInput').value = course.title || '';
+  document.getElementById('adminCourseDescriptionInput').value = course.description || '';
+  document.getElementById('adminCoursePriceInput').value = course.price_byn;
+  document.getElementById('adminCourseStatusInput').value = course.status || 'active';
+  new bootstrap.Modal(document.getElementById('adminCourseModal')).show();
+}
+
+async function saveAdminCourse() {
+  const courseId = Number(document.getElementById('adminCourseId').value);
+  const title = document.getElementById('adminCourseTitleInput').value.trim();
+  const description = document.getElementById('adminCourseDescriptionInput').value.trim();
+  const price = Number(document.getElementById('adminCoursePriceInput').value);
+  const status = document.getElementById('adminCourseStatusInput').value;
+  if (title.length < 3) {
+    showToast('Название курса должно содержать не менее 3 символов', true);
+    return;
+  }
+  if (Number.isNaN(price) || price < 0) {
+    showToast('Укажите корректную стоимость курса', true);
+    return;
+  }
+  try {
+    await apiRequest(`/api/courses/${courseId}`, 'PUT', {
+      title: title, description: description, price_byn: price, status: status
+    });
+    bootstrap.Modal.getInstance(document.getElementById('adminCourseModal')).hide();
+    showToast('Курс обновлён');
+    await loadAdminCourses();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function handleAdminDeleteCourse(courseId) {
+  if (!confirm('Удалить курс? Он будет скрыт из каталога, но история заказов и сертификаты сохранятся.')) return;
+  try {
+    await apiRequest(`/api/courses/${courseId}`, 'DELETE');
+    showToast('Курс мягко удалён (архивирован)');
+    await loadAdminCourses();
+    if (document.getElementById('adminRequestsTableBody')) loadAdminRequests();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ==============================================================================
+// 11.2 АДМИН: ЗАЯВКИ МЕНТОРОВ
+// ==============================================================================
+function summarizeRequest(req) {
+  if (req.request_type !== 'EDIT') return '<div class="text-muted">Удаление курса</div>';
+  const data = req.proposed_data || {};
+  const parts = [];
+  if (data.title) parts.push('название: ' + esc(data.title));
+  if (data.price_byn !== undefined && data.price_byn !== null) parts.push('цена: ' + esc(data.price_byn) + ' BYN');
+  if (data.status) parts.push('статус: ' + esc(data.status));
+  if (data.description) parts.push('описание изменено');
+  return '<div class="text-muted">' + (parts.length ? parts.join('; ') : 'изменение полей') + '</div>';
+}
+
+async function loadAdminRequests() {
+  const tbody = document.getElementById('adminRequestsTableBody');
+  if (!tbody) return;
+  try {
+    const status = (document.getElementById('adminRequestStatus') || {}).value;
+    const qs = new URLSearchParams(status ? { status: status } : {});
+    const requests = await apiRequest('/api/admin/course-requests?' + qs.toString());
+    if (!requests.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Заявок нет</td></tr>';
+      return;
+    }
+    tbody.innerHTML = requests.map(req => `
+      <tr>
+        <td>${req.request_id}</td>
+        <td class="fw-semibold">${esc(req.course_title)}</td>
+        <td class="small">${esc(req.mentor_name)}<br><span class="text-muted">${esc(req.mentor_email)}</span></td>
+        <td>${req.request_type === 'EDIT' ? 'Редактирование' : 'Удаление'}</td>
+        <td class="small">
+          <div>${esc(req.reason)}</div>
+          ${summarizeRequest(req)}
+        </td>
+        <td>
+          ${requestStatusBadge(req.status)}
+          ${req.admin_comment ? '<div class="small text-muted mt-1">' + esc(req.admin_comment) + '</div>' : ''}
+        </td>
+        <td class="text-nowrap">
+          ${req.status === 'PENDING' ? `
+            <button class="btn btn-success btn-sm" onclick="approveCourseRequest(${req.request_id})">
+              <i class="bi bi-check2"></i> Одобрить
+            </button>
+            <button class="btn btn-outline-danger btn-sm" onclick="rejectCourseRequest(${req.request_id})">
+              <i class="bi bi-x"></i> Отклонить
+            </button>
+          ` : '<span class="text-muted small">Обработана</span>'}
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function approveCourseRequest(requestId) {
+  const comment = prompt('Комментарий администратора (необязательно):', '');
+  if (comment === null) return;
+  try {
+    await apiRequest(`/api/admin/course-requests/${requestId}/approve`, 'POST', { comment: comment });
+    showToast('Заявка одобрена, изменения применены');
+    await loadAdminRequests();
+    await loadAdminCourses();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function rejectCourseRequest(requestId) {
+  const comment = prompt('Причина отклонения (обязательно):', '');
+  if (comment === null) return;
+  if (comment.trim().length < 3) {
+    showToast('Укажите комментарий к отклонению', true);
+    return;
+  }
+  try {
+    await apiRequest(`/api/admin/course-requests/${requestId}/reject`, 'POST', { comment: comment.trim() });
+    showToast('Заявка отклонена');
+    await loadAdminRequests();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ==============================================================================
+// 11.3 АДМИН: ЛОГИ ПИСЕМ И ПРОВЕРКА SMTP
+// ==============================================================================
+async function loadEmailLogs() {
+  const tbody = document.getElementById('adminEmailLogsTableBody');
+  if (!tbody) return;
+  try {
+    const status = (document.getElementById('emailLogStatusFilter') || {}).value || '';
+    const qs = new URLSearchParams({ limit: '200' });
+    if (status) qs.set('status', status);
+    const logs = await apiRequest('/api/admin/email-logs?' + qs.toString());
+
+    try {
+      const smtp = await apiRequest('/api/admin/smtp-status');
+      const box = document.getElementById('smtpStatusBox');
+      if (box) {
+        if (smtp.configured) {
+          let html = 'SMTP: <b>' + esc(smtp.host) + ':' + smtp.port + '</b> (' +
+            esc(smtp.tls_mode_label || (smtp.use_tls ? 'STARTTLS' : 'SSL')) +
+            ') · отправитель ' + esc(smtp.from);
+          if (!smtp.password_set) {
+            html += ' · <span class="text-danger">пароль не задан</span>';
+          }
+          if (smtp.warnings && smtp.warnings.length) {
+            html += '<div class="text-danger mt-1">' +
+              smtp.warnings.map(esc).join('<br>') + '</div>';
+          }
+          box.innerHTML = html;
+        } else {
+          box.innerHTML = '<span class="text-danger fw-semibold">SMTP не настроен.</span> ' +
+            'Регистрация и восстановление пароля недоступны, пока не заполнены ' +
+            'SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD и SMTP_FROM в файле .env.';
+        }
+      }
+    } catch (e) { /* статус SMTP не критичен для отображения логов */ }
+
+    if (!logs.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Записей нет</td></tr>';
+      return;
+    }
+    tbody.innerHTML = logs.map(log => `
+      <tr>
+        <td class="text-muted">${esc(String(log.created_at).slice(0, 19))}</td>
+        <td>${esc(log.recipient)}</td>
+        <td>${esc(log.subject)}</td>
+        <td><span class="badge bg-light text-dark">${esc(log.email_type)}</span></td>
+        <td>${log.status === 'SENT'
+          ? '<span class="badge bg-success">SENT</span>'
+          : '<span class="badge bg-danger">FAILED</span>'}</td>
+        <td class="small" title="${esc(log.error_message || '')}">${esc((log.error_message || '').slice(0, 140))}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function sendTestEmail() {
+  const recipient = document.getElementById('testEmailRecipient').value.trim()
+    || (currentUser ? currentUser.email : '');
+  const subject = document.getElementById('testEmailSubject').value.trim();
+  try {
+    const res = await apiRequest('/api/admin/test-email', 'POST', {
+      recipient: recipient, subject: subject
+    });
+    if (res.delivered) {
+      showToast('Тестовое письмо доставлено на ' + recipient);
+    } else {
+      showToast('Письмо не доставлено: ' + (res.error || 'проверьте настройки SMTP'), true);
+    }
+    await loadEmailLogs();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
 function downloadGradesExcel() {
   window.location.href = '/api/reports/excel';
 }
@@ -1066,3 +1552,216 @@ function downloadGradesExcel() {
 function downloadAnalyticalWord() {
   window.location.href = '/api/reports/word';
 }
+
+
+// ==============================================================================
+// 12. ВЕРИФИКАЦИЯ E-MAIL, СБРОС ПАРОЛЯ И БОНУСЫ В КОРЗИНЕ
+// ==============================================================================
+let pendingVerifyEmail = '';
+
+function showVerifyModal(email) {
+  pendingVerifyEmail = email || '';
+  document.getElementById('verifyEmailDisplay').textContent = pendingVerifyEmail || '—';
+  document.getElementById('verifyCodeInput').value = '';
+  const authInst = bootstrap.Modal.getInstance(document.getElementById('authModal'));
+  if (authInst) authInst.hide();
+  new bootstrap.Modal(document.getElementById('verifyModal')).show();
+}
+
+async function submitVerifyCode() {
+  const code = document.getElementById('verifyCodeInput').value.trim();
+  if (!/^[0-9]{6}$/.test(code)) {
+    showToast('Введите 6-значный код из письма', true);
+    return;
+  }
+  try {
+    const res = await apiRequest('/api/auth/verify-email', 'POST', { email: pendingVerifyEmail, code: code });
+    currentUser = res.user;
+    bootstrap.Modal.getInstance(document.getElementById('verifyModal')).hide();
+    updateUserUI();
+    loadCartBadge();
+    navigate('my-courses');
+    showToast('E-mail подтверждён. Добро пожаловать!');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function resendVerification() {
+  try {
+    const res = await apiRequest('/api/auth/resend-verification', 'POST', { email: pendingVerifyEmail });
+    showToast(res.message || 'Код отправлен повторно на e-mail');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function showAuthFromVerify() {
+  const inst = bootstrap.Modal.getInstance(document.getElementById('verifyModal'));
+  if (inst) inst.hide();
+  openAuthModal('login');
+}
+
+function openForgotModal(event) {
+  if (event) event.preventDefault();
+  const authInst = bootstrap.Modal.getInstance(document.getElementById('authModal'));
+  if (authInst) authInst.hide();
+  document.getElementById('resetEmailInput').value = document.getElementById('authEmailInput').value || '';
+  document.getElementById('resetStep2').classList.add('d-none');
+  new bootstrap.Modal(document.getElementById('resetModal')).show();
+}
+
+async function requestResetCode() {
+  const email = document.getElementById('resetEmailInput').value.trim();
+  if (!email) { showToast('Укажите e-mail', true); return; }
+  try {
+    const res = await apiRequest('/api/auth/forgot-password', 'POST', { email: email });
+    document.getElementById('resetStep2').classList.remove('d-none');
+    showToast(res.message || 'Код отправлен на e-mail');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function submitResetPassword() {
+  const email = document.getElementById('resetEmailInput').value.trim();
+  const code = document.getElementById('resetCodeInput').value.trim();
+  const newPassword = document.getElementById('resetPasswordInput').value;
+  if (!/^[0-9]{6}$/.test(code)) { showToast('Введите 6-значный код', true); return; }
+  if (newPassword.length < 8) { showToast('Пароль должен быть не короче 8 символов', true); return; }
+  try {
+    await apiRequest('/api/auth/reset-password', 'POST', { email: email, code: code, new_password: newPassword });
+    bootstrap.Modal.getInstance(document.getElementById('resetModal')).hide();
+    openAuthModal('login');
+    document.getElementById('authEmailInput').value = email;
+    showToast('Пароль изменён. Войдите с новым паролем.');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function syncCartBonusUI(cart) {
+  const check = document.getElementById('useBonusCheck');
+  const balanceEl = document.getElementById('cartBonusBalance');
+  if (!check || !balanceEl) return;
+  balanceEl.textContent = Number(cart.bonus_balance || 0).toFixed(2);
+  const maxBonus = Number(cart.max_bonus_byn || 0);
+  check.disabled = maxBonus <= 0;
+  if (check.disabled) check.checked = false;
+}
+
+// --------------------------- ЛИЧНЫЙ КАБИНЕТ СТУДЕНТА ---------------------------
+async function loadStudentCabinet() {
+  if (!currentUser || currentUser.role !== 'STUDENT') return;
+  try {
+    const data = await apiRequest('/api/student/dashboard');
+    const bonusEl = document.getElementById('bonusBalanceValue');
+    if (bonusEl) bonusEl.textContent = Number(data.bonus_balance || 0).toFixed(2);
+    renderHeatmap(data.heatmap || { days: [] });
+    renderSkills(data.skills || []);
+    renderOrders(data.orders || []);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderHeatmap(heatmap) {
+  const grid = document.getElementById('activityHeatmap');
+  const summary = document.getElementById('heatmapSummary');
+  if (!grid) return;
+  const days = heatmap.days || [];
+  if (!days.length) {
+    grid.innerHTML = '<span class="small text-muted">Нет данных об активности</span>';
+    return;
+  }
+  const cells = [];
+  const first = new Date(days[0].day + 'T00:00:00');
+  const offset = first.getDay();
+  for (let i = 0; i < offset; i++) cells.push('<span class="hm-cell hm-empty"></span>');
+  days.forEach(function(d) {
+    let lvl = 0;
+    if (d.actions > 0) lvl = 1;
+    if (d.actions >= 2) lvl = 2;
+    if (d.actions >= 4) lvl = 3;
+    if (d.actions >= 7) lvl = 4;
+    cells.push('<span class="hm-cell l' + lvl + '" title="' + d.day + ': ' + d.actions +
+      ' действ., ' + d.points + ' баллов"></span>');
+  });
+  grid.innerHTML = cells.join('');
+  if (summary) {
+    summary.textContent = 'Активных дней: ' + (heatmap.active_days || 0) +
+      ' · серия: ' + (heatmap.max_streak || 0) + ' · баллов: ' + (heatmap.total_points || 0);
+  }
+}
+
+function renderSkills(skills) {
+  const el = document.getElementById('skillsMatrix');
+  if (!el) return;
+  if (!skills.length) {
+    el.innerHTML = '<div class="col-12 text-muted small">Пройдите входной тест, чтобы увидеть матрицу компетенций.</div>';
+    return;
+  }
+  el.innerHTML = skills.map(function(s) {
+    const pct = Math.max(0, Math.min(100, Number(s.best_percent || 0)));
+    return '<div class="col-md-4"><div class="border rounded-3 p-3 h-100">' +
+      '<div class="d-flex justify-content-between align-items-start gap-2">' +
+      '<span class="fw-semibold small">' + s.name + '</span>' +
+      '<span class="badge bg-primary bg-opacity-10 text-primary">' + s.level_name + '</span></div>' +
+      '<div class="progress mt-2 skill-card-progress"><div class="progress-bar" style="width:' + pct + '%"></div></div>' +
+      '<div class="small text-muted mt-2">Лучший результат: ' + pct + '% · попыток: ' + (s.attempts || 0) +
+      ' · ранг: ' + (s.rank_among_competencies || '—') + '</div>' +
+      '<div class="small text-muted">Завершено курсов: ' + (s.completed_courses || 0) + '</div>' +
+      '</div></div>';
+  }).join('');
+}
+
+function renderOrders(orders) {
+  const el = document.getElementById('ordersHistory');
+  if (!el) return;
+  if (!orders.length) {
+    el.innerHTML = '<div class="text-muted small py-2">Заказов пока нет.</div>';
+    return;
+  }
+  el.innerHTML = orders.map(function(o) {
+    const items = (o.items || []).map(function(it) {
+      let extra = '';
+      if (Number(it.discount_byn || 0) > 0) extra += ' · скидка ' + Number(it.discount_byn).toFixed(2);
+      if (Number(it.bonus_byn || 0) > 0) extra += ' · бонусы ' + Number(it.bonus_byn).toFixed(2);
+      return '<div class="order-item-line d-flex justify-content-between small">' +
+        '<span>' + it.title + extra + '</span>' +
+        '<span class="fw-semibold">' + Number(it.price_byn || 0).toFixed(2) + ' BYN</span></div>';
+    }).join('');
+    let meta = 'Скидка: ' + (o.discount_percent || 0) + '%';
+    if (Number(o.bonus_used_byn || 0) > 0) meta += ' · списано бонусов: ' + Number(o.bonus_used_byn).toFixed(2);
+    if (Number(o.bonus_earned_byn || 0) > 0) meta += ' · кэшбэк: +' + Number(o.bonus_earned_byn).toFixed(2);
+    return '<div class="border rounded-3 p-3 mb-2">' +
+      '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">' +
+      '<div><b>Заказ №' + o.order_id + '</b> <span class="badge bg-light text-dark">' + (o.status || '') + '</span></div>' +
+      '<div class="small text-muted">' + String(o.created_at || '').slice(0, 19) + ' · ' + o.currency_code + '</div></div>' +
+      '<div class="small text-muted mt-1">' + meta + '</div>' +
+      '<div class="mt-2">' + items + '</div>' +
+      '<div class="text-end fw-bold mt-2">Итого: ' + Number(o.total_amount_byn || 0).toFixed(2) + ' BYN (' +
+      Number(o.total_amount_original || 0).toFixed(2) + ' ' + o.currency_code + ')</div>' +
+      '</div>';
+  }).join('');
+}
+
+async function sendBroadcast() {
+  const subject = document.getElementById('broadcastSubject').value.trim();
+  const message = document.getElementById('broadcastMessage').value.trim();
+  if (!subject || !message) {
+    showToast('Заполните тему и текст рассылки', true);
+    return;
+  }
+  try {
+    const res = await apiRequest('/api/admin/broadcast', 'POST', { subject: subject, message: message });
+    showToast('Рассылка: доставлено ' + res.sent + ', ошибок ' + (res.failed || 0) +
+      ', всего ' + res.total + ' получателей');
+    document.getElementById('broadcastSubject').value = '';
+    document.getElementById('broadcastMessage').value = '';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+

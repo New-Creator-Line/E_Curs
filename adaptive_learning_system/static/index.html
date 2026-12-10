@@ -24,7 +24,7 @@
   <!-- ========================================================================= -->
   <nav class="navbar navbar-expand-lg navbar-dark bg-primary sticky-top shadow-sm">
     <div class="container-fluid px-4">
-      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="#" onclick="navigate('home')">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="#" onclick="navigate('catalog')">
         <i class="bi bi-mortarboard-fill fs-4 text-warning"></i>
         <span>АИС Адаптивного Обучения</span>
         <span class="badge bg-white text-primary ms-1 fs-8">БГУИР</span>
@@ -37,13 +37,13 @@
       <div class="collapse navbar-collapse" id="navbarContent">
         <ul class="navbar-nav me-auto mb-2 mb-lg-0" id="navLinks">
           <li class="nav-item">
-            <a class="nav-link active" href="#" onclick="navigate('home')">
-              <i class="bi bi-house-door me-1"></i> <span data-i18n="nav_home">Главная</span>
+            <a class="nav-link active" href="#" onclick="navigate('catalog')">
+              <i class="bi bi-journal-bookmark me-1"></i> <span data-i18n="nav_catalog">Каталог курсов</span>
             </a>
           </li>
-          <li class="nav-item">
-            <a class="nav-link" href="#" onclick="navigate('catalog')">
-              <i class="bi bi-journal-bookmark me-1"></i> <span data-i18n="nav_catalog">Каталог курсов</span>
+          <li class="nav-item guest-only">
+            <a class="nav-link" href="#" onclick="requireAuth('my-courses'); return false;">
+              <i class="bi bi-person-badge me-1"></i> <span data-i18n="nav_cabinet">Личный кабинет</span>
             </a>
           </li>
           <li class="nav-item student-only d-none">
@@ -97,87 +97,14 @@
   <!-- ========================================================================= -->
   <main class="container py-4">
 
-    <!-- 1. СТАРТОВЫЙ ЭКРАН (Приветствие и статус по Рисунку 4.1) -->
-    <section id="section-home" class="view-section">
-      <div class="hero-card shadow-sm rounded-4 p-5 text-center text-white mb-4">
-        <h1 class="display-5 fw-bold mb-3" data-i18n="home_title">С чего начнём?</h1>
-        <p class="lead mb-4 max-w-700 mx-auto" data-i18n="home_subtitle">
-          Войди, если уже с нами, или создай аккаунт — дальше наши адаптивные алгоритмы и помощники подхватят по дороге.
-        </p>
-
-        <div class="d-flex justify-content-center gap-3 flex-wrap mb-4" id="homeGuestActions">
-          <button class="btn btn-light btn-lg px-4 fw-semibold text-primary shadow" onclick="openAuthModal('login')">
-            <i class="bi bi-person-check me-2"></i> <span data-i18n="home_have_account">У меня есть аккаунт</span>
-          </button>
-          <button class="btn btn-outline-light btn-lg px-4 fw-semibold shadow" onclick="openAuthModal('register')">
-            <i class="bi bi-person-plus me-2"></i> <span data-i18n="home_create_account">Создать новый аккаунт</span>
-          </button>
-        </div>
-
-        <div class="bg-white bg-opacity-10 rounded-3 p-3 max-w-600 mx-auto text-start">
-          <div class="fw-semibold small text-uppercase text-warning mb-2">
-            <i class="bi bi-lightning-charge-fill me-1"></i> <span data-i18n="demo_quick_login">Быстрый демо-вход для защиты:</span>
-          </div>
-          <div class="d-flex gap-2 flex-wrap">
-            <button class="btn btn-sm btn-light" onclick="quickLogin('smirnov@bsuir.by', 'Student123!')">
-              <i class="bi bi-mortarboard me-1"></i> Студент (Смирнов А. В.)
-            </button>
-            <button class="btn btn-sm btn-light" onclick="quickLogin('lappo@bsuir.by', 'Mentor123!')">
-              <i class="bi bi-person-video3 me-1"></i> Ментор (Лаппо А. И.)
-            </button>
-            <button class="btn btn-sm btn-light" onclick="quickLogin('admin@bsuir.by', 'Admin123!')">
-              <i class="bi bi-shield-lock me-1"></i> Администратор
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Карточки преимуществ -->
-      <div class="row g-4 text-center">
-        <div class="col-md-4">
-          <div class="card h-100 border-0 shadow-sm rounded-4 p-4 feature-card">
-            <div class="feature-icon bg-primary bg-opacity-10 text-primary mx-auto mb-3">
-              <i class="bi bi-diagram-3-fill fs-2"></i>
-            </div>
-            <h5 class="fw-bold" data-i18n="feat_adaptive_title">Адаптивная траектория</h5>
-            <p class="text-muted small" data-i18n="feat_adaptive_desc">
-              Входное тестирование диагностирует ваш уровень знаний по шкале БГУИР и подбирает персональный учебный план.
-            </p>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="card h-100 border-0 shadow-sm rounded-4 p-4 feature-card">
-            <div class="feature-icon bg-success bg-opacity-10 text-success mx-auto mb-3">
-              <i class="bi bi-shield-check fs-2"></i>
-            </div>
-            <h5 class="fw-bold" data-i18n="feat_db_title">Чистый SQL и PostgreSQL 16</h5>
-            <p class="text-muted small" data-i18n="feat_db_desc">
-              18 таблиц в 3-й нормальной форме, ACID-транзакции, защита от SQL-инъекций и отсутствие тяжелых ORM.
-            </p>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="card h-100 border-0 shadow-sm rounded-4 p-4 feature-card">
-            <div class="feature-icon bg-warning bg-opacity-10 text-warning mx-auto mb-3">
-              <i class="bi bi-file-earmark-pdf-fill fs-2"></i>
-            </div>
-            <h5 class="fw-bold" data-i18n="feat_reports_title">Отчеты и сертификаты</h5>
-            <p class="text-muted small" data-i18n="feat_reports_desc">
-              Генерация официальных сертификатов в PDF, ведомостей успеваемости в Excel и аналитики в Word.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. КАТАЛОГ КУРСОВ (Поиск, сортировка, фильтрация по компетенциям) -->
-    <section id="section-catalog" class="view-section d-none">
+    <!-- 1. КАТАЛОГ КУРСОВ — стартовая страница (Поиск, сортировка, фильтрация) -->
+    <section id="section-catalog" class="view-section">
       <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <div>
           <h2 class="fw-bold mb-1" data-i18n="catalog_title">Каталог образовательных программ</h2>
           <p class="text-muted small mb-0" data-i18n="catalog_subtitle">Выберите программу или пройдите входной тест для автоматического подбора</p>
         </div>
-        <button class="btn btn-outline-primary" onclick="navigate('adaptive-test')">
+        <button class="btn btn-outline-primary" onclick="requireAuth('adaptive-test')">
           <i class="bi bi-magic me-1"></i> <span data-i18n="btn_pass_test">Пройти адаптивный тест</span>
         </button>
       </div>
@@ -296,6 +223,44 @@
         </button>
       </div>
 
+      <!-- Личный кабинет: бонусы и активность -->
+      <div class="row g-4 mb-4">
+        <div class="col-lg-4">
+          <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="text-muted small" data-i18n="cabinet_bonus">Бонусный баланс</div>
+            <div class="display-6 fw-bold text-primary" id="bonusBalanceValue">0.00</div>
+            <div class="small text-muted" data-i18n="cabinet_bonus_hint">BYN · кэшбэк 5% с покупок и награды за курсы</div>
+            <a href="#catalog" class="btn btn-outline-primary btn-sm mt-3" onclick="navigate('catalog'); return false;">
+              <i class="bi bi-cart3 me-1"></i> <span data-i18n="cabinet_spend">Потратить на курс</span>
+            </a>
+          </div>
+        </div>
+        <div class="col-lg-8">
+          <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+              <h6 class="fw-bold mb-0" data-i18n="cabinet_activity">Активность за последний год</h6>
+              <span class="small text-muted" id="heatmapSummary">—</span>
+            </div>
+            <div id="activityHeatmap" class="heatmap-grid"></div>
+            <div class="heatmap-legend small text-muted mt-2">
+              Меньше <span class="hm-cell l0"></span><span class="hm-cell l1"></span><span class="hm-cell l2"></span><span class="hm-cell l3"></span><span class="hm-cell l4"></span> Больше
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Матрица освоенных компетенций -->
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" id="skillsMatrixCard">
+        <h6 class="fw-bold mb-3"><i class="bi bi-diagram-3 me-2 text-primary"></i><span data-i18n="cabinet_skills">Матрица освоенных компетенций</span></h6>
+        <div id="skillsMatrix" class="row g-3"></div>
+      </div>
+
+      <!-- История заказов и бонусов -->
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" id="ordersHistoryCard">
+        <h6 class="fw-bold mb-3"><i class="bi bi-receipt me-2 text-primary"></i><span data-i18n="cabinet_orders">История заказов, скидок и бонусов</span></h6>
+        <div id="ordersHistory"></div>
+      </div>
+
       <div class="row g-4" id="enrolledCoursesList">
         <!-- Генерируется динамически -->
       </div>
@@ -335,6 +300,21 @@
               </tr>
             </thead>
             <tbody id="mentorCoursesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 p-4">
+        <h5 class="fw-bold mb-3">Мои заявки на изменение курсов</h5>
+        <p class="text-muted small mb-3">
+          Прямое редактирование и удаление курсов запрещено: создайте заявку, администратор рассмотрит её.
+        </p>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr><th>ID</th><th>Курс</th><th>Тип</th><th>Причина</th><th>Статус</th><th>Комментарий администратора</th><th>Дата</th></tr>
+            </thead>
+            <tbody id="mentorRequestsTableBody"></tbody>
           </table>
         </div>
       </div>
@@ -407,6 +387,21 @@
               </button>
             </li>
             <li class="nav-item">
+              <button class="nav-link py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-courses">
+                <i class="bi bi-journal-bookmark me-1"></i> Курсы
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-requests">
+                <i class="bi bi-inbox me-1"></i> Заявки менторов
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-email-logs">
+                <i class="bi bi-envelope-paper me-1"></i> Логи писем
+              </button>
+            </li>
+            <li class="nav-item">
               <button class="nav-link py-3 fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-audit">
                 <i class="bi bi-journal-text me-1"></i> Журнал аудита
               </button>
@@ -417,6 +412,31 @@
         <div class="card-body p-4 tab-content">
           <!-- 1. Пользователи -->
           <div class="tab-pane fade show active" id="tab-users">
+            <div class="row g-2 mb-3">
+              <div class="col-md-5">
+                <input type="text" class="form-control form-control-sm" id="adminUserSearch"
+                       placeholder="Поиск по e-mail, ФИО или группе (ILIKE)..."
+                       oninput="loadAdminUsers()">
+              </div>
+              <div class="col-md-3">
+                <select class="form-select form-select-sm" id="adminUserRoleFilter" onchange="loadAdminUsers()">
+                  <option value="">Все роли</option>
+                  <option value="STUDENT">Студенты</option>
+                  <option value="MENTOR">Менторы</option>
+                  <option value="ADMIN">Администраторы</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <select class="form-select form-select-sm" id="adminUserSort" onchange="loadAdminUsers()">
+                  <option value="user_id">Сортировка: по ID</option>
+                  <option value="full_name">Сортировка: по ФИО</option>
+                  <option value="email">Сортировка: по e-mail</option>
+                  <option value="role">Сортировка: по роли</option>
+                  <option value="created_at">Сортировка: новые</option>
+                  <option value="bonus">Сортировка: бонусы</option>
+                </select>
+              </div>
+            </div>
             <div class="table-responsive">
               <table class="table table-hover align-middle">
                 <thead class="table-light">
@@ -528,13 +548,117 @@
             </div>
           </div>
 
-          <!-- 5. Аудит -->
+          <!-- 5. Управление курсами (администратор) -->
+          <div class="tab-pane fade" id="tab-courses">
+            <div class="row g-2 mb-3">
+              <div class="col-md-8">
+                <input type="text" class="form-control form-control-sm" id="adminCourseSearch"
+                       placeholder="Поиск курса по названию или описанию (ILIKE)..."
+                       oninput="loadAdminCourses()">
+              </div>
+              <div class="col-md-4">
+                <select class="form-select form-select-sm" id="adminCourseStatus" onchange="loadAdminCourses()">
+                  <option value="">Все статусы</option>
+                  <option value="active">Активные</option>
+                  <option value="draft">Черновики</option>
+                  <option value="archived">Архивные</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle">
+                <thead class="table-light">
+                  <tr><th>ID</th><th>Название</th><th>Ментор</th><th>Цена (BYN)</th><th>Модулей</th><th>Статус</th><th>Действия</th></tr>
+                </thead>
+                <tbody id="adminCoursesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 6. Заявки менторов -->
+          <div class="tab-pane fade" id="tab-requests">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <select class="form-select form-select-sm w-auto" id="adminRequestStatus" onchange="loadAdminRequests()">
+                <option value="PENDING">Ожидают решения</option>
+                <option value="APPROVED">Одобренные</option>
+                <option value="REJECTED">Отклонённые</option>
+                <option value="">Все заявки</option>
+              </select>
+              <button class="btn btn-sm btn-outline-secondary" onclick="loadAdminRequests()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Обновить
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle">
+                <thead class="table-light">
+                  <tr><th>ID</th><th>Курс</th><th>Ментор</th><th>Тип</th><th>Причина / новые данные</th><th>Статус</th><th>Действия</th></tr>
+                </thead>
+                <tbody id="adminRequestsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 7. Логи писем и проверка SMTP -->
+          <div class="tab-pane fade" id="tab-email-logs">
+            <div class="card p-3 bg-light border-0 rounded-3 mb-3">
+              <h6 class="fw-bold mb-2"><i class="bi bi-send-check me-2 text-primary"></i>Отправить тестовое письмо</h6>
+              <div class="row g-2">
+                <div class="col-md-5">
+                  <input type="email" class="form-control form-control-sm" id="testEmailRecipient"
+                         placeholder="Получатель (по умолчанию — ваш e-mail)">
+                </div>
+                <div class="col-md-5">
+                  <input type="text" class="form-control form-control-sm" id="testEmailSubject"
+                         placeholder="Тема (необязательно)">
+                </div>
+                <div class="col-md-2">
+                  <button class="btn btn-primary btn-sm w-100" onclick="sendTestEmail()">
+                    <i class="bi bi-send me-1"></i> Отправить
+                  </button>
+                </div>
+              </div>
+              <div class="small text-muted mt-2" id="smtpStatusBox"></div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+              <select class="form-select form-select-sm w-auto" id="emailLogStatusFilter" onchange="loadEmailLogs()">
+                <option value="">Все письма</option>
+                <option value="SENT">Только доставленные</option>
+                <option value="FAILED">Только ошибки</option>
+              </select>
+              <button class="btn btn-sm btn-outline-secondary" onclick="loadEmailLogs()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Обновить
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm table-striped align-middle text-xs">
+                <thead class="table-light">
+                  <tr><th>Дата</th><th>Получатель</th><th>Тема</th><th>Тип</th><th>Статус</th><th>Ошибка</th></tr>
+                </thead>
+                <tbody id="adminEmailLogsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 8. Аудит -->
           <div class="tab-pane fade" id="tab-audit">
             <div class="table-responsive">
               <table class="table table-sm table-striped text-xs align-middle">
                 <thead><tr><th>ID</th><th>Время</th><th>Пользователь</th><th>Действие</th><th>Параметры (JSON)</th></tr></thead>
                 <tbody id="adminAuditTableBody"></tbody>
               </table>
+            </div>
+
+            <div class="card p-3 bg-light border-0 rounded-3 mt-4">
+              <h6 class="fw-bold mb-3"><i class="bi bi-envelope-paper me-2 text-primary"></i><span data-i18n="cabinet_broadcast">Системная рассылка e-mail</span></h6>
+              <div class="mb-2">
+                <input type="text" class="form-control form-control-sm" id="broadcastSubject" placeholder="Тема письма">
+              </div>
+              <div class="mb-2">
+                <textarea class="form-control form-control-sm" id="broadcastMessage" rows="3" placeholder="Текст сообщения для всех активных пользователей"></textarea>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="sendBroadcast()">
+                <i class="bi bi-send me-1"></i> Отправить всем пользователям
+              </button>
             </div>
           </div>
         </div>
@@ -561,21 +685,20 @@
               <label class="form-label small fw-semibold">ФИО</label>
               <input type="text" class="form-control" id="authNameInput" placeholder="Иванов Иван Иванович">
             </div>
-            <div class="mb-3" id="roleFieldGroup" style="display: none;">
-              <label class="form-label small fw-semibold">Роль в системе</label>
-              <select class="form-select" id="authRoleSelect">
-                <option value="STUDENT">Студент (Обучающийся)</option>
-                <option value="MENTOR">Преподаватель (Ментор)</option>
-                <option value="ADMIN">Администратор</option>
-              </select>
+            <div class="alert alert-info small py-2 d-none" id="registerNotice">
+              <i class="bi bi-info-circle me-1"></i>
+              Роль «Студент» назначается автоматически. После регистрации потребуется подтвердить e-mail кодом из письма.
             </div>
             <div class="mb-3">
               <label class="form-label small fw-semibold">E-mail</label>
               <input type="email" class="form-control" id="authEmailInput" required placeholder="user@bsuir.by">
             </div>
-            <div class="mb-4">
+            <div class="mb-2">
               <label class="form-label small fw-semibold">Пароль (не менее 8 символов)</label>
               <input type="password" class="form-control" id="authPasswordInput" required placeholder="••••••••">
+            </div>
+            <div class="text-end mb-3" id="forgotBlock">
+              <a href="#" class="small text-decoration-none" onclick="openForgotModal(event)">Забыли пароль?</a>
             </div>
             <button type="submit" class="btn btn-primary w-100 fw-semibold py-2" id="authSubmitBtn">Войти</button>
           </form>
@@ -584,6 +707,188 @@
               Нет аккаунта? Зарегистрироваться
             </a>
           </div>
+
+          <div class="border-top mt-4 pt-3">
+            <div class="text-uppercase small fw-semibold text-muted mb-2">
+              <i class="bi bi-lightning-charge-fill text-warning me-1"></i>
+              <span data-i18n="demo_quick_login">Быстрый демо-вход для защиты:</span>
+            </div>
+            <div class="d-grid gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                      onclick="quickLogin('smirnov@bsuir.by', 'Student123!')">
+                <i class="bi bi-mortarboard me-2 text-primary"></i>
+                <b>Студент</b> — Смирнов А. В.
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                      onclick="quickLogin('lappo@bsuir.by', 'Mentor123!')">
+                <i class="bi bi-person-video3 me-2 text-success"></i>
+                <b>Ментор</b> — Лаппо А. И.
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                      onclick="quickLogin('savostikova@bsuir.by', 'Admin123!')">
+                <i class="bi bi-shield-lock me-2 text-danger"></i>
+                <b>Администратор</b> — Савостикова Е. Д.
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно подтверждения e-mail (OTP) -->
+  <div class="modal fade" id="verifyModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold"><i class="bi bi-envelope-check me-2 text-primary"></i>Подтверждение e-mail</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="small text-muted">
+            Мы отправили 6-значный код на <b id="verifyEmailDisplay">—</b>.
+            Код действует 15 минут. Вход в систему откроется только после подтверждения.
+          </p>
+          <input type="text" class="form-control form-control-lg text-center font-monospace"
+                 id="verifyCodeInput" maxlength="6" inputmode="numeric" autocomplete="one-time-code"
+                 placeholder="000000">
+          <button class="btn btn-primary w-100 mt-3 fw-semibold" onclick="submitVerifyCode()">
+            <i class="bi bi-check2-circle me-1"></i> Подтвердить
+          </button>
+          <div class="d-flex justify-content-between mt-3">
+            <a href="#" class="small text-decoration-none" onclick="resendVerification(); return false;">
+              Отправить код повторно
+            </a>
+            <a href="#" class="small text-decoration-none" onclick="showAuthFromVerify(); return false;">
+              Вернуться ко входу
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно сброса пароля -->
+  <div class="modal fade" id="resetModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold"><i class="bi bi-key me-2 text-primary"></i>Сброс пароля</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">E-mail учётной записи</label>
+            <div class="input-group">
+              <input type="email" class="form-control" id="resetEmailInput" placeholder="user@bsuir.by">
+              <button class="btn btn-outline-primary" type="button" onclick="requestResetCode()">Получить код</button>
+            </div>
+          </div>
+          <div id="resetStep2" class="d-none">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Код из письма</label>
+              <input type="text" class="form-control text-center font-monospace" id="resetCodeInput"
+                     maxlength="6" inputmode="numeric" placeholder="000000">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Новый пароль (не менее 8 символов)</label>
+              <input type="password" class="form-control" id="resetPasswordInput" placeholder="••••••••">
+            </div>
+            <button class="btn btn-primary w-100 fw-semibold" onclick="submitResetPassword()">
+              Сменить пароль
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно заявки ментора -->
+  <div class="modal fade" id="courseRequestModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold" id="courseRequestTitle">Заявка на изменение курса</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <input type="hidden" id="reqCourseId">
+          <input type="hidden" id="reqCourseType">
+          <div class="alert alert-info small py-2">
+            Курс: <b id="reqCourseName">—</b>. Заявка будет рассмотрена администратором.
+          </div>
+          <div id="reqEditFields">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Новое название</label>
+              <input type="text" class="form-control form-control-sm" id="reqCourseTitleInput">
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Новое описание</label>
+              <textarea class="form-control form-control-sm" id="reqCourseDescriptionInput" rows="2"></textarea>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Новая цена (BYN)</label>
+                <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="reqCoursePriceInput">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Новый статус</label>
+                <select class="form-select form-select-sm" id="reqCourseStatusInput">
+                  <option value="active">Активный</option>
+                  <option value="draft">Черновик</option>
+                  <option value="archived">Архивный</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Причина заявки <span class="text-danger">*</span></label>
+            <textarea class="form-control form-control-sm" id="reqReasonInput" rows="3"
+                      placeholder="Кратко объясните необходимость изменения (не менее 5 символов)"></textarea>
+          </div>
+          <button class="btn btn-primary w-100 fw-semibold" onclick="submitCourseRequest()">
+            <i class="bi bi-send me-1"></i> Отправить заявку
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно редактирования курса администратором -->
+  <div class="modal fade" id="adminCourseModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold">Редактирование курса</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <input type="hidden" id="adminCourseId">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Название</label>
+            <input type="text" class="form-control form-control-sm" id="adminCourseTitleInput">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Описание</label>
+            <textarea class="form-control form-control-sm" id="adminCourseDescriptionInput" rows="3"></textarea>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Цена (BYN)</label>
+              <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="adminCoursePriceInput">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Статус</label>
+              <select class="form-select form-select-sm" id="adminCourseStatusInput">
+                <option value="active">Активный</option>
+                <option value="draft">Черновик</option>
+                <option value="archived">Архивный</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary w-100 fw-semibold" onclick="saveAdminCourse()">
+            <i class="bi bi-save me-1"></i> Сохранить изменения
+          </button>
         </div>
       </div>
     </div>
@@ -619,6 +924,15 @@
                 <option value="USD">Доллар США (USD)</option>
                 <option value="RUB">Российский рубль (RUB)</option>
               </select>
+            </div>
+            <div class="col-12 border-top pt-2">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="useBonusCheck" onchange="renderCart()">
+                <label class="form-check-label small fw-semibold" for="useBonusCheck">
+                  Списать бонусы (доступно: <span id="cartBonusBalance">0.00</span> BYN)
+                </label>
+              </div>
+              <div class="small text-muted" id="cartBonusHint"></div>
             </div>
           </div>
 

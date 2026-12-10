@@ -6,6 +6,7 @@
 """
 
 import io
+import os
 from datetime import datetime
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -25,17 +26,31 @@ from reportlab.pdfbase.ttfonts import TTFont
 from services.import_export_service import export_students_grades_data
 from services.analytics_service import get_kpi_metrics, get_competency_level_analytics
 
-# Регистрация кириллического шрифта для ReportLab (Arial из Windows Fonts)
-try:
-    font_path = "C:\\Windows\\Fonts\\arial.ttf"
-    font_bold_path = "C:\\Windows\\Fonts\\arialbd.ttf"
-    pdfmetrics.registerFont(TTFont('Arial', font_path))
-    pdfmetrics.registerFont(TTFont('Arial-Bold', font_bold_path))
-    PDF_FONT = 'Arial'
-    PDF_FONT_BOLD = 'Arial-Bold'
-except Exception:
-    PDF_FONT = 'Helvetica'
-    PDF_FONT_BOLD = 'Helvetica-Bold'
+# Кириллический шрифт для ReportLab.
+# На Linux (Vercel) системного Arial нет, поэтому шрифт поставляется вместе с
+# проектом (assets/fonts) — результат одинаков на Windows и на сервере.
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+_FONT_CANDIDATES = [
+    (os.path.join(BASE_DIR, 'assets', 'fonts', 'DejaVuSans.ttf'),
+     os.path.join(BASE_DIR, 'assets', 'fonts', 'DejaVuSans-Bold.ttf'), 'DejaVu'),
+    ('C:\\Windows\\Fonts\\arial.ttf', 'C:\\Windows\\Fonts\\arialbd.ttf', 'Arial'),
+    ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+     '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'DejaVu'),
+]
+
+PDF_FONT = 'Helvetica'
+PDF_FONT_BOLD = 'Helvetica-Bold'
+for _regular, _bold, _name in _FONT_CANDIDATES:
+    try:
+        if os.path.exists(_regular) and os.path.exists(_bold):
+            pdfmetrics.registerFont(TTFont(_name, _regular))
+            pdfmetrics.registerFont(TTFont(_name + '-Bold', _bold))
+            PDF_FONT = _name
+            PDF_FONT_BOLD = _name + '-Bold'
+            break
+    except Exception:
+        continue
 
 def generate_pdf_certificate(student_name, course_title, completion_date=None):
     """

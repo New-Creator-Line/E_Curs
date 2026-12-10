@@ -7,7 +7,7 @@ import sys
 import socket
 import threading
 import webbrowser
-from http.server import HTTPServer
+from http.server import ThreadingHTTPServer
 
 from PIL import Image, ImageDraw
 import pystray
@@ -47,7 +47,8 @@ def create_tray_icon():
 def start_backend():
     global _httpd
     ensure_postgres_cluster()
-    _httpd = HTTPServer(('127.0.0.1', PORT), AdaptiveAppHandler)
+    _httpd = ThreadingHTTPServer(('127.0.0.1', PORT), AdaptiveAppHandler)
+    _httpd.daemon_threads = True
     _httpd.serve_forever()
 
 
@@ -67,7 +68,24 @@ def on_exit(icon, item):
     icon.stop()
 
 
+_INSTANCE_MUTEX = None
+
+
+def acquire_single_instance():
+    """False, если приложение уже запущено (иначе несколько копий стартуют PostgreSQL)."""
+    global _INSTANCE_MUTEX
+    import ctypes
+    _INSTANCE_MUTEX = ctypes.windll.kernel32.CreateMutexW(
+        None, False, 'Local\\AIS_AdaptiveLearning_App')
+    return ctypes.windll.kernel32.GetLastError() != 183
+
+
 def main():
+    if not acquire_single_instance():
+        # Вторая копия не нужна: просто открываем уже работающий сайт.
+        webbrowser.open(URL)
+        return
+
     if is_port_in_use(PORT):
         webbrowser.open(URL)
         return

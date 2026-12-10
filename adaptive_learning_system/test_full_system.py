@@ -45,7 +45,7 @@ def run_tests():
     assert mentor is not None, "Ошибка входа ментора"
     assert mentor['role'] == 'MENTOR', "Неверная роль ментора"
 
-    admin = authenticate_user('admin@bsuir.by', 'Admin123!')
+    admin = authenticate_user('savostikova@bsuir.by', 'Admin123!')
     assert admin is not None, "Ошибка входа администратора"
     assert admin['role'] == 'ADMIN', "Неверная роль админа"
     print("  -> Все роли успешно авторизованы (BCrypt верифицирован).")
